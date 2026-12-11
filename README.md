@@ -1,20 +1,40 @@
 # Sons d'armes réalistes
 
-Ce mod remplace les sons de tir des soldats et des véhicules par des échantillons audio, avec variations de volume et de panoramique selon la position à l’écran.
+Ce mod remplace les sons de tir des soldats et des véhicules par des échantillons audio, avec un volume et un panoramique calculés depuis la caméra, comme les sons du jeu. Le volume suit les réglages Son du jeu (volume général, effets, sourdine).
 
 ## Sons pris en charge
 
 - Pistolets et armes de poing
 - Fusils, fusils de précision et fusils à pompe
 - Mitrailleuses, mitrailleuses de véhicules et autocanons
-- Canons de char et lance-roquettes
+- Canons de char, obusiers automoteurs, canons antiaériens et lance-roquettes
+
+Les armes à énergie, lance-flammes, lance-grenades, mortiers et armes de corps à corps gardent le son du jeu.
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
 
+## Fichiers son obligatoires
+
+Le dossier `sons/` doit contenir ces fichiers (noms exacts) :
+
+| Fichier | Utilisé pour |
+|---|---|
+| `pistol-1.wav`, `pistol-2.wav` | pistolets, revolvers |
+| `rifle-1.wav`, `rifle-2.wav`, `rifle-3.wav` | fusils d'assaut, pistolets-mitrailleurs |
+| `shotgun-1.wav`, `shotgun-2.wav` | fusils à pompe |
+| `sniper-1.wav`, `sniper-2.wav` | fusils de précision, anti-matériel |
+| `machinegun-heavy.wav` | mitrailleuses d'infanterie |
+| `machinegun-vehicle.wav` | mitrailleuses de véhicules |
+| `autocannon.mp3` | autocanons, canons antiaériens |
+| `tank-cannon-near.mp3` | canons de char, obusiers |
+| `rocket-launch.mp3` | roquettes et missiles |
+
+Un fichier manquant n'empêche pas le mod de fonctionner : cette catégorie garde le son du jeu.
+
 ## Installation
 
-1. Héberge le dossier complet du mod sur un dépôt compatible avec le gestionnaire de mods Dropnauts.
-2. Ajoute l’adresse de `mod.json` au jeu.
+1. Active GitHub Pages sur le dépôt (Settings › Pages › Deploy from a branch › `main` / `root`).
+2. Ajoute l’adresse `https://mk83-fr.github.io/dropnauts-sons-armes-realistes/mod.json` dans le gestionnaire de mods du jeu.
 3. Autorise le code des mods dans Dropnauts et recharge la partie.
 4. Le navigateur déverrouille l’audio au premier clic ou à la première touche.
 
@@ -32,7 +52,7 @@ Dans `config.json` :
 - `panRangeMeters` règle la largeur du panoramique gauche/droite.
 - `maxVoicesPerGroup` limite le nombre de tirs simultanés par catégorie.
 
-`window.__tirsRealistes` indique les catégories dont les fichiers audio sont chargés.
+`window.__tirsRealistes` indique les catégories chargées (`loadedGroups`) et celles dont les fichiers manquent (`missingGroups`).
 
 ## Provenance
 

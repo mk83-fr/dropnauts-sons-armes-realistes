@@ -1,3 +1,10 @@
+// Sons d'armes réalistes — Dropnauts
+// Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
+// pour les Dropnauts, les ennemis et les véhicules de combat.
+
+const VERSION = "0.2.0";
+
+// Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
 const SOURCES = {
   pistol: ["./sons/pistol-1.wav", "./sons/pistol-2.wav"],
   rifle: ["./sons/rifle-1.wav", "./sons/rifle-2.wav", "./sons/rifle-3.wav"],
@@ -10,24 +17,84 @@ const SOURCES = {
   rocket: ["./sons/rocket-launch.mp3"],
 };
 
-const PROFILES = {
-  pistol:     { gain: 0.66, clip: 0.55, gap: 85,  pitch: 0.035 },
-  rifle:      { gain: 0.62, clip: 0.72, gap: 50,  pitch: 0.025 },
-  shotgun:    { gain: 0.72, clip: 0.78, gap: 130, pitch: 0.025 },
-  sniper:     { gain: 0.78, clip: 1.18, gap: 220, pitch: 0.02 },
-  machine:    { gain: 0.48, clip: 0.28, gap: 80,  pitch: 0.03 },
-  vehicleMg:  { gain: 0.56, clip: 0.32, gap: 90,  pitch: 0.025 },
-  autocannon: { gain: 0.64, clip: 0.62, gap: 150, pitch: 0.018 },
-  cannon:     { gain: 0.84, clip: 1.0,  gap: 900, pitch: 0.012 },
-  rocket:     { gain: 0.72, clip: 1.35, gap: 180, pitch: 0.02 },
+// Catégorie de secours si les fichiers d'une catégorie manquent.
+const SECOURS = {
+  vehicleMg: "machine",
+  machine: "vehicleMg",
+  sniper: "rifle",
+  autocannon: "cannon",
 };
+
+// gain : volume relatif · clip : durée max jouée (s) · gap : délai mini entre deux tirs
+// d'une même arme (ms) · pitch : variation aléatoire de hauteur · reach : portée d'écoute
+// (multiplie la portée de la caméra, comme le jeu le fait pour les armes lourdes).
+const PROFILES = {
+  pistol:     { gain: 0.66, clip: 0.55, gap: 85,  pitch: 0.035, reach: 1.1 },
+  smg:        { gain: 0.5,  clip: 0.32, gap: 45,  pitch: 0.03,  reach: 1.1 },
+  rifle:      { gain: 0.62, clip: 0.72, gap: 50,  pitch: 0.025, reach: 1.1 },
+  shotgun:    { gain: 0.72, clip: 0.78, gap: 130, pitch: 0.025, reach: 1.1 },
+  sniper:     { gain: 0.78, clip: 1.18, gap: 220, pitch: 0.02,  reach: 1.4 },
+  machine:    { gain: 0.5,  clip: 0.28, gap: 70,  pitch: 0.03,  reach: 1.1 },
+  vehicleMg:  { gain: 0.56, clip: 0.32, gap: 70,  pitch: 0.025, reach: 1.2 },
+  autocannon: { gain: 0.64, clip: 0.62, gap: 140, pitch: 0.018, reach: 1.8 },
+  cannon:     { gain: 0.84, clip: 1.4,  gap: 700, pitch: 0.012, reach: 1.8 },
+  rocket:     { gain: 0.72, clip: 1.35, gap: 180, pitch: 0.02,  reach: 1.8 },
+};
+
+// Armes d'infanterie (clé du jeu → [catégorie de fichiers, profil, hauteur]).
+// Les armes absentes (énergie, lance-flammes, lance-grenades, mortier, corps à corps)
+// gardent le son du jeu.
+const INFANTERIE = {
+  // armes de poing
+  pistol: ["pistol", "pistol", 1], sidearm: ["pistol", "pistol", 1],
+  hPistol: ["pistol", "pistol", 1.04], hSidearm: ["pistol", "pistol", 1.04],
+  lawPistol: ["pistol", "pistol", 1], colonistPistol: ["pistol", "pistol", 1.06],
+  revolver: ["pistol", "pistol", 0.9],
+  // pistolets-mitrailleurs : son de fusil plus court et plus aigu
+  smg: ["rifle", "smg", 1.14], hSmg: ["rifle", "smg", 1.16], lawSmg: ["rifle", "smg", 1.14],
+  machinePistol: ["rifle", "smg", 1.2], pdw: ["rifle", "smg", 1.12],
+  // fusils d'assaut
+  rifle: ["rifle", "rifle", 1], carbine: ["rifle", "rifle", 1.05], bullpup: ["rifle", "rifle", 1.03],
+  hRifle: ["rifle", "rifle", 0.97], militiaRifle: ["rifle", "rifle", 0.98],
+  armyRifle: ["rifle", "rifle", 1], battleRifle: ["rifle", "rifle", 0.9],
+  // tireurs
+  marksman: ["sniper", "sniper", 1.08], dmr: ["sniper", "sniper", 1.05],
+  hMarksman: ["sniper", "sniper", 1.06], antiMateriel: ["sniper", "sniper", 0.82],
+  // fusils à pompe
+  shotgun: ["shotgun", "shotgun", 1], hShotgun: ["shotgun", "shotgun", 1],
+  autoShotgun: ["shotgun", "shotgun", 1.06], doubleBarrel: ["shotgun", "shotgun", 0.94],
+  // mitrailleuses
+  mg: ["machine", "machine", 1], lmg: ["machine", "machine", 1.04],
+  hMg: ["machine", "machine", 1], hmg: ["machine", "machine", 0.88],
+  flakGun: ["autocannon", "autocannon", 1.12],
+  // roquettes et missiles
+  rpg: ["rocket", "rocket", 1], rpg1: ["rocket", "rocket", 1.04], hRocket: ["rocket", "rocket", 1],
+  aaRocket: ["rocket", "rocket", 1.08], atMissile: ["rocket", "rocket", 0.95],
+  recoilless: ["rocket", "rocket", 0.88], thermobaric: ["rocket", "rocket", 0.92],
+};
+
+// Armes de véhicules (clé « sound » du jeu).
+const VEHICULES = {
+  mg: ["vehicleMg", "vehicleMg", 1],
+  vmg: ["vehicleMg", "vehicleMg", 0.96],
+  smg: ["vehicleMg", "vehicleMg", 1.12],
+  autocannon: ["autocannon", "autocannon", 1],
+  aa: ["autocannon", "autocannon", 1.15],
+  cannon: ["cannon", "cannon", 1],
+  spg: ["cannon", "cannon", 0.84],
+  rocket: ["rocket", "rocket", 1],
+};
+
+// Taille de chargeur utilisée par le jeu pour jouer le son de rechargement.
+const CHARGEUR = { rifle: 30, smg: 32, pistol: 15, machine: 100, sniper: 10, shotgun: 7,
+  vehicleMg: 200, autocannon: 40, cannon: 8, rocket: 1 };
 
 const DEFAULT_CONFIG = {
   enabled: true,
   replaceNative: true,
   masterVolume: 0.78,
   falloffMeters: 115,
-  minimumDistanceGain: 0.1,
+  minimumDistanceGain: 0,
   panRangeMeters: 55,
   maxVoicesPerGroup: 8,
 };
@@ -38,31 +105,49 @@ export default async function setup() {
   const loaded = new Set();
   const lastPlayed = new Map();
   const activeVoices = new Map();
+  const tirs = new WeakMap();
   const patches = new Map();
-  let context = null;
-  let compressor = null;
+  let ownContext = null;
+  let output = null;
+  let outputCtx = null;
   let interval = 0;
-  let cachedView = null;
-  let cachedViewAt = -Infinity;
   let disposed = false;
+  let reglages = { volume: 1, lu: -Infinity };
 
+  // --- Contexte audio : celui du jeu si possible (même déverrouillage, même horloge).
   function getContext() {
-    if (context) return context;
+    const gameCtx = globalThis.__game?.sound?.ctx;
+    const ctx = gameCtx || ownContext || makeOwnContext();
+    if (ctx && outputCtx !== ctx) buildOutput(ctx);
+    return ctx;
+  }
+
+  function makeOwnContext() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!Audio) return null;
     try {
-      context = new Audio();
-      compressor = context.createDynamicsCompressor();
-      compressor.threshold.value = -10;
-      compressor.knee.value = 12;
-      compressor.ratio.value = 3;
-      compressor.attack.value = 0.004;
-      compressor.release.value = 0.18;
-      compressor.connect(context.destination);
-      return context;
+      ownContext = new Audio();
+      return ownContext;
     } catch (error) {
       console.warn("[tirs réalistes] Audio indisponible", error);
       return null;
+    }
+  }
+
+  function buildOutput(ctx) {
+    try {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.knee.value = 12;
+      comp.ratio.value = 3;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.18;
+      comp.connect(ctx.destination);
+      output = comp;
+      outputCtx = ctx;
+    } catch (_) {
+      output = ctx.destination;
+      outputCtx = ctx;
     }
   }
 
@@ -72,7 +157,6 @@ export default async function setup() {
   };
   window.addEventListener("pointerdown", debloquerAudio, true);
   window.addEventListener("keydown", debloquerAudio, true);
-  getContext();
 
   async function readConfig() {
     try {
@@ -93,6 +177,30 @@ export default async function setup() {
     }
   }
 
+  // --- Réglages audio du jeu (Options › Son) : volume général × effets, et sourdine.
+  function volumeJeu() {
+    const now = performance.now();
+    if (now - reglages.lu < 1000) return reglages.volume;
+    reglages.lu = now;
+    try {
+      const a = JSON.parse(localStorage.getItem("megaship.audio") || "null");
+      if (a) {
+        const master = Number.isFinite(a.master) ? a.master : 1;
+        const sfx = Number.isFinite(a.sfx) ? a.sfx : 1;
+        reglages.volume = a.muted ? 0 : Math.max(0, Math.min(1, master * sfx / 0.64));
+      }
+    } catch (_) {}
+    return reglages.volume;
+  }
+
+  // Le jeu coupe les sons de combat hors de la vue tactique (vaisseau, menus).
+  function vueTactique() {
+    const d = globalThis.__director;
+    if (!d || (!d.tr && !d.active)) return true;
+    const nom = (d.tr ? d.tr.to?.name : d.active?.name) || "ship";
+    return nom === "tactical";
+  }
+
   async function preload() {
     const ctx = getContext();
     if (!ctx) return;
@@ -103,8 +211,7 @@ export default async function setup() {
           const response = await fetch(new URL(path, import.meta.url));
           if (!response.ok) return null;
           return await ctx.decodeAudioData(await response.arrayBuffer());
-        } catch (error) {
-          console.warn(`[tirs réalistes] Son ignoré : ${path}`, error);
+        } catch (_) {
           return null;
         }
       }));
@@ -115,105 +222,133 @@ export default async function setup() {
         loaded.add(group);
       }
     }
+    if (!loaded.size) {
+      console.warn("[tirs réalistes] Aucun fichier son trouvé dans le dossier sons/ : les sons du jeu sont conservés.");
+    }
     publishDebug();
   }
 
+  // --- Quelle arme tire ? Renvoie { files, profile, rate, cls } ou null (son du jeu).
   function classify(weaponKey, unit) {
-    const key = String(weaponKey || unit?.weaponKey || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const key = String(weaponKey || "");
     if (!key) return null;
-    if (/rocket|missile|launcher/.test(key)) return "rocket";
-    if (/autocannon|vtwinac|quadaa|antiaircraft|antiair/.test(key)) return "autocannon";
-    if (/cannon|howitzer|spg|siege/.test(key)) return "cannon";
-    if (/vmg|rotary|minigun|gatling|mgvehicle/.test(key) || key === "aa") return "vehicleMg";
-    if (/shotgun/.test(key)) return "shotgun";
-    if (/sniper|marksman/.test(key)) return "sniper";
-    if (/pistol|sidearm|hsidearm|revolver/.test(key)) return "pistol";
-    if (/rifle|carbine|assault|battle/.test(key)) return "rifle";
-    if (/machinegun|heavy.?mg|\bmg\b/.test(key) || key === "mg") return unit?.isVehicle ? "vehicleMg" : "machine";
-    if (/smg|dgun/.test(key)) return unit?.isVehicle ? "vehicleMg" : "machine";
-    if (unit?.isVehicle && /aa|autocannon/.test(key)) return "autocannon";
+    // Un véhicule appelle shot(n.sound, this.pos, this) : la clé n'est pas son weaponKey.
+    const infantry = unit?.weaponKey === key || key === "pistol" || key === "launcher";
+    let entry = infantry ? INFANTERIE[key] : VEHICULES[key] || INFANTERIE[key];
+    // Arme spéciale d'un soldat (lance-roquettes, pistolet) : utiliser l'arme réelle.
+    if (!entry && key === "launcher" && unit?.weaponKey) entry = INFANTERIE[unit.weaponKey];
+    if (!entry) return null;
+    let [files, profile, rate] = entry;
+    if (!loaded.has(files)) {
+      const alt = SECOURS[files];
+      if (!alt || !loaded.has(alt)) return null;
+      files = alt;
+    }
+    return { files, profile, rate, cls: profile };
+  }
+
+  // --- Position d'écoute : la caméra du jeu (même calcul que le moteur audio du jeu).
+  function ecouteur(game) {
+    const rig = game?.pr?.rig;
+    if (rig && Number.isFinite(rig.x) && Number.isFinite(rig.z)) {
+      return { x: rig.x, z: rig.z, yaw: rig.yaw || 0, range: Math.max(40, (rig.zoom || 50) * 1.3) };
+    }
     return null;
   }
 
-  function viewPosition(game) {
-    const now = performance.now();
-    if (now - cachedViewAt < 180) return cachedView;
-    cachedViewAt = now;
-    try {
-      const pr = game?.pr;
-      const canvas = pr?.canvas;
-      if (!canvas || typeof pr.screenToGround !== "function") return (cachedView = null);
-      const rect = canvas.getBoundingClientRect();
-      const x = rect.width / 2;
-      const y = rect.height / 2;
-      const center = pr.screenToGround(x, y);
-      const right = pr.screenToGround(x + Math.min(80, rect.width * 0.08), y);
-      if (!center || !right) return (cachedView = null);
-      const dx = right.x - center.x;
-      const dz = right.z - center.z;
-      const length = Math.hypot(dx, dz) || 1;
-      return (cachedView = { center, right: { x: dx / length, z: dz / length } });
-    } catch (_) {
-      return (cachedView = null);
-    }
-  }
-
-  function spatial(game, pos) {
-    const view = viewPosition(game);
-    if (!view || !Number.isFinite(pos?.x) || !Number.isFinite(pos?.z)) return { gain: 1, pan: 0 };
-    const dx = pos.x - view.center.x;
-    const dz = pos.z - view.center.z;
+  function spatial(game, pos, reach) {
+    const L = ecouteur(game);
+    if (!L || !Number.isFinite(pos?.x) || !Number.isFinite(pos?.z)) return { gain: 1, pan: 0, far: 0 };
+    const dx = pos.x - L.x;
+    const dz = pos.z - L.z;
     const distance = Math.hypot(dx, dz);
-    const gain = Math.max(config.minimumDistanceGain, 1 - distance / config.falloffMeters);
-    const side = dx * view.right.x + dz * view.right.z;
-    const pan = Math.max(-1, Math.min(1, side / config.panRangeMeters));
-    return { gain, pan };
+    // Portée : la plus grande entre celle de la caméra et le réglage falloffMeters.
+    const portee = Math.max(L.range, config.falloffMeters * 0.6) * reach;
+    const o = Math.min(1, distance / portee);
+    let gain = (1 - o) * (1 - o) * 0.85 + (1 - o) * 0.15;
+    if (o < 1) gain = Math.max(config.minimumDistanceGain, gain);
+    const cx = Math.cos(L.yaw);
+    const cz = -Math.sin(L.yaw);
+    const pan = Math.max(-0.85, Math.min(0.85, (dx * cx + dz * cz) / config.panRangeMeters));
+    return { gain, pan, far: o };
   }
 
-  function play(group, game, pos) {
+  function play(choix, game, pos, unit) {
     const ctx = getContext();
-    const clips = buffers.get(group);
-    const profile = PROFILES[group];
-    if (!ctx || !clips?.length || !profile) return false;
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
+    const clips = buffers.get(choix.files);
+    const profile = PROFILES[choix.profile];
+    if (!ctx || !clips?.length || !profile || !output) return false;
+    if (ctx.state !== "running") {
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
       return false;
     }
 
+    // Délai mini par arme (chaque tireur a sa cadence) et limite de voix par catégorie.
     const now = performance.now();
-    if (now - (lastPlayed.get(group) ?? -Infinity) < profile.gap) return true;
-    if ((activeVoices.get(group) || 0) >= config.maxVoicesPerGroup) return true;
-    lastPlayed.set(group, now);
+    const cle = unit && typeof unit === "object" ? unit : choix.profile;
+    const parTireur = lastPlayed.get(cle) ?? -Infinity;
+    if (now - parTireur < profile.gap) return true;
+    if ((activeVoices.get(choix.profile) || 0) >= config.maxVoicesPerGroup) return true;
+
+    const place = spatial(game, pos, profile.reach);
+    const volume = config.masterVolume * profile.gain * place.gain * volumeJeu();
+    if (volume < 0.01) return true; // trop loin ou son coupé : rien à jouer
+    lastPlayed.set(cle, now);
 
     const buffer = clips[Math.floor(Math.random() * clips.length)];
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
+    const filtre = ctx.createBiquadFilter();
     const pan = ctx.createStereoPanner?.();
-    const place = spatial(game, pos);
     const variation = (Math.random() * 2 - 1) * profile.pitch;
-    const duration = Math.min(profile.clip, buffer.duration);
-    const volume = Math.max(0, Math.min(1, config.masterVolume * profile.gain * place.gain));
+    const rate = choix.rate * (1 + variation);
+    const duration = Math.min(profile.clip, buffer.duration / rate);
+    const t0 = ctx.currentTime;
 
     source.buffer = buffer;
-    source.playbackRate.value = 1 + variation;
-    gain.gain.value = volume;
-    source.connect(gain);
+    source.playbackRate.value = rate;
+    // Les tirs lointains perdent leurs aigus.
+    filtre.type = "lowpass";
+    filtre.frequency.value = 16000 * (1 - place.far * 0.8) + 900;
+    filtre.Q.value = 0.5;
+    // Enveloppe : fondu de sortie pour éviter le « clic » quand l'échantillon est coupé.
+    const fondu = Math.min(0.08, duration * 0.3);
+    gain.gain.setValueAtTime(volume, t0);
+    gain.gain.setValueAtTime(volume, t0 + duration - fondu);
+    gain.gain.linearRampToValueAtTime(0.0001, t0 + duration);
+
+    source.connect(filtre);
+    filtre.connect(gain);
     if (pan) {
       pan.pan.value = place.pan;
       gain.connect(pan);
-      pan.connect(compressor || ctx.destination);
+      pan.connect(output);
     } else {
-      gain.connect(compressor || ctx.destination);
+      gain.connect(output);
     }
 
-    activeVoices.set(group, (activeVoices.get(group) || 0) + 1);
-    source.onended = () => activeVoices.set(group, Math.max(0, (activeVoices.get(group) || 1) - 1));
+    activeVoices.set(choix.profile, (activeVoices.get(choix.profile) || 0) + 1);
+    source.onended = () => {
+      activeVoices.set(choix.profile, Math.max(0, (activeVoices.get(choix.profile) || 1) - 1));
+      try { source.disconnect(); filtre.disconnect(); gain.disconnect(); pan?.disconnect(); } catch (_) {}
+    };
     try {
-      source.start(ctx.currentTime, 0, duration);
+      source.start(t0, 0, duration * rate + 0.02);
       return true;
     } catch (_) {
-      activeVoices.set(group, Math.max(0, (activeVoices.get(group) || 1) - 1));
+      activeVoices.set(choix.profile, Math.max(0, (activeVoices.get(choix.profile) || 1) - 1));
       return false;
+    }
+  }
+
+  // Le son natif joue aussi le rechargement : on le reproduit quand on le remplace.
+  function rechargement(sound, choix, unit, pos) {
+    if (!unit || typeof unit !== "object" || unit.ammo) return;
+    const n = (tirs.get(unit) || 0) + 1;
+    tirs.set(unit, n);
+    const taille = CHARGEUR[choix.profile === "smg" ? "smg" : choix.files] || 30;
+    if (n % taille === 0) {
+      try { sound.reload?.(pos); } catch (_) {}
     }
   }
 
@@ -223,13 +358,17 @@ export default async function setup() {
     if (existing?.wrapper === sound.shot) return;
     const original = sound.shot;
     const wrapper = function (weaponKey, pos, unit, ...rest) {
-      if (disposed) return original.call(this, weaponKey, pos, unit, ...rest);
-      const group = config.enabled ? classify(weaponKey, unit) : null;
-      if (!group || !loaded.has(group)) return original.call(this, weaponKey, pos, unit, ...rest);
-      const handled = play(group, globalThis.__game, pos);
-      if (!handled) return original.call(this, weaponKey, pos, unit, ...rest);
-      if (config.replaceNative) return true;
-      return original.call(this, weaponKey, pos, unit, ...rest);
+      if (disposed || !config.enabled) return original.call(this, weaponKey, pos, unit, ...rest);
+      const choix = classify(weaponKey, unit);
+      if (!choix) return original.call(this, weaponKey, pos, unit, ...rest);
+      if (!vueTactique()) return original.call(this, weaponKey, pos, unit, ...rest);
+      const handled = play(choix, globalThis.__game, pos, unit);
+      if (!handled || !config.replaceNative) return original.call(this, weaponKey, pos, unit, ...rest);
+      // Son natif remplacé : garder les effets que le jeu y rattache (bruit entendu
+      // par l'IA, statistiques) et le son de rechargement.
+      try { this.onShot?.(weaponKey, pos); } catch (_) {}
+      rechargement(this, choix, unit, pos);
+      return true;
     };
     try {
       sound.shot = wrapper;
@@ -243,18 +382,25 @@ export default async function setup() {
 
   function publishDebug() {
     globalThis.__tirsRealistes = {
-      version: "0.1.0",
+      version: VERSION,
       enabled: config.enabled,
       replaceNative: config.replaceNative,
       loadedGroups: Array.from(loaded),
-      groups: Object.keys(SOURCES),
+      missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
+      classify: (key, unit) => classify(key, unit),
     };
   }
 
   patchGame();
   interval = setInterval(patchGame, 700);
   publishDebug();
-  preload();
+  // Attendre que le jeu ait créé son contexte audio, pour décoder les sons dedans.
+  (async () => {
+    for (let i = 0; i < 40 && !globalThis.__game?.sound?.ctx && !disposed; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!disposed) preload();
+  })();
 
   return () => {
     disposed = true;
@@ -267,7 +413,8 @@ export default async function setup() {
       } catch (_) {}
     }
     if (globalThis.__tirsRealistes) delete globalThis.__tirsRealistes;
-    if (context && context.state !== "closed") context.close().catch(() => {});
+    try { if (output && output !== outputCtx?.destination) output.disconnect(); } catch (_) {}
+    if (ownContext && ownContext.state !== "closed") ownContext.close().catch(() => {});
   };
 }
 
