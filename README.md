@@ -13,6 +13,17 @@ Les armes à énergie, lance-flammes, lance-grenades, mortiers et armes de corps
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
 
+## Nouveautés 0.3.0
+
+- **Écho et réverbération selon le lieu** : le mod garde les couches du moteur audio du jeu (écho lointain qui roule, claquement sur les façades) et ajoute une réverbération selon l'endroit où se trouve la caméra (intérieur, rue, terrain dégagé). Un tir lointain s'entend comme un « pop » sourd suivi d'un écho.
+- **Son en retard avec la distance** : le son voyage à 343 m/s ; un tir ou une explosion à 300 m s'entend environ une seconde après l'éclair.
+- **Claquement des balles** qui passent près de la caméra (fusils, snipers, mitrailleuses), avec sifflement quand elles frôlent.
+- **Mécanique** : culasse manœuvrée après chaque tir de fusil de précision, pompe du fusil à pompe (bruits mécaniques du jeu).
+- **Explosions lointaines retardées** (grenades, obus, roquettes).
+- **Menu de réglages : touche F4** — activer/couper le mod, remplacer ou mélanger avec les sons du jeu, chaque effet ci-dessus, volume général et volume par type d'arme. Les réglages sont gardés par le navigateur.
+
+Les douilles, les rechargements, les explosions, le lance-flammes et le mortier utilisent les enregistrements du jeu.
+
 ## Fichiers son obligatoires
 
 Le dossier `sons/` doit contenir ces fichiers (noms exacts) :
