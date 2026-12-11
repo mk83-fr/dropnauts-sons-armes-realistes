@@ -2,23 +2,43 @@
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 
 // Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
 // Coups proches : pack CC0 d'origine + « The Free Firearm Sound Library » (vraies armes enregistrées, CC0).
 const SOURCES = {
-  pistol: ["./sons/pistol-1.wav", "./sons/pistol-2.wav", "./sons/proche/pistol-1a.mp3", "./sons/proche/pistol-1b.mp3", "./sons/proche/pistol-1c.mp3", "./sons/proche/pistol-2a.mp3", "./sons/proche/pistol-2b.mp3", "./sons/proche/pistol-3a.mp3", "./sons/proche/pistol-3b.mp3"],
+  pistol: ["./sons/pistol-1.wav", "./sons/pistol-2.wav", "./sons/proche/pistol-1a.mp3", "./sons/proche/pistol-1b.mp3", "./sons/proche/pistol-1c.mp3", "./sons/proche/pistol-2a.mp3", "./sons/proche/pistol-2b.mp3", "./sons/proche/pistol-3a.mp3", "./sons/proche/pistol-3b.mp3", "./sons/proche/pistol-snake22a.mp3"],
   revolver: ["./sons/proche/revolver-1a.mp3", "./sons/proche/revolver-1b.mp3"],
   smg: ["./sons/proche/smg-1a.mp3", "./sons/proche/smg-1b.mp3", "./sons/proche/smg-1c.mp3", "./sons/proche/smg-2a.mp3", "./sons/proche/smg-2b.mp3", "./sons/proche/smg-2c.mp3"],
-  rifle: ["./sons/rifle-1.wav", "./sons/rifle-2.wav", "./sons/rifle-3.wav", "./sons/proche/rifle-1a.mp3", "./sons/proche/rifle-1b.mp3", "./sons/proche/rifle-2a.mp3", "./sons/proche/rifle-2b.mp3", "./sons/proche/rifle-2c.mp3", "./sons/proche/rifle-3a.mp3", "./sons/proche/rifle-3b.mp3", "./sons/proche/rifle-3c.mp3"],
+  rifle: ["./sons/rifle-1.wav", "./sons/rifle-2.wav", "./sons/rifle-3.wav", "./sons/proche/rifle-1a.mp3", "./sons/proche/rifle-1b.mp3", "./sons/proche/rifle-2a.mp3", "./sons/proche/rifle-2b.mp3", "./sons/proche/rifle-2c.mp3", "./sons/proche/rifle-3a.mp3", "./sons/proche/rifle-3b.mp3", "./sons/proche/rifle-3c.mp3", "./sons/proche/rifle-snake556a.mp3", "./sons/proche/rifle-snake762a.mp3"],
   shotgun: ["./sons/shotgun-1.wav", "./sons/shotgun-2.wav", "./sons/proche/shotgun-1a.mp3", "./sons/proche/shotgun-1b.mp3", "./sons/proche/shotgun-2a.mp3", "./sons/proche/shotgun-2b.mp3", "./sons/proche/shotgun-3a.mp3", "./sons/proche/shotgun-3b.mp3", "./sons/proche/shotgun-4a.mp3", "./sons/proche/shotgun-4b.mp3"],
-  sniper: ["./sons/sniper-1.wav", "./sons/sniper-2.wav", "./sons/proche/sniper-1a.mp3", "./sons/proche/sniper-1b.mp3", "./sons/proche/sniper-2a.mp3", "./sons/proche/sniper-2b.mp3", "./sons/proche/sniper-2c.mp3", "./sons/proche/sniper-3a.mp3", "./sons/proche/sniper-3b.mp3", "./sons/proche/sniper-4a.mp3", "./sons/proche/sniper-4b.mp3"],
+  sniper: ["./sons/sniper-1.wav", "./sons/sniper-2.wav", "./sons/proche/sniper-1a.mp3", "./sons/proche/sniper-1b.mp3", "./sons/proche/sniper-2a.mp3", "./sons/proche/sniper-2b.mp3", "./sons/proche/sniper-2c.mp3", "./sons/proche/sniper-3a.mp3", "./sons/proche/sniper-3b.mp3", "./sons/proche/sniper-4a.mp3", "./sons/proche/sniper-4b.mp3", "./sons/proche/sniper-snake54ra.mp3", "./sons/proche/sniper-snake54rdta.mp3"],
   machine: ["./sons/machinegun-heavy.wav"],
   vehicleMg: ["./sons/machinegun-vehicle.wav", "./sons/machinegun-heavy.wav"],
   autocannon: ["./sons/autocannon.mp3"],
   cannon: ["./sons/tank-cannon-near.mp3"],
   rocket: ["./sons/rocket-launch.mp3"],
 };
+
+// Bruits mécaniques et rechargements enregistrés sur de vraies armes (« Snake's Authentic Gun Sounds », F8 Studios).
+const MECA = ["culasse-mosin", "culasse-308", "culasse-22", "culasse-ar", "pompe-1", "pompe-2", "cartouche",
+  "recharge-ar", "recharge-ak", "recharge-308", "recharge-verrou", "recharge-pistolet", "recharge-pistolet-2",
+  "recharge-coup-unique", "armement-ar", "armement-ak"];
+// arme du jeu → séquence de rechargement [[son, délai (s)], …]
+const RECHARGES = (() => {
+  const r = {};
+  const pose = (keys, seq) => { for (const k of keys) r[k] = seq; };
+  pose(["rifle", "carbine", "bullpup", "armyRifle", "battleRifle"], [["recharge-ar", 0]]);
+  pose(["hRifle", "militiaRifle", "mg", "lmg", "hMg"], [["recharge-ak", 0]]);
+  pose(["hmg"], [["recharge-ak", 0], ["armement-ak", 2.6]]);
+  pose(["marksman", "dmr", "hMarksman"], [["recharge-308", 0]]);
+  pose(["antiMateriel"], [["recharge-verrou", 0], ["culasse-mosin", 2.4]]);
+  pose(["pistol", "sidearm", "hPistol", "hSidearm", "lawPistol", "colonistPistol"], [["recharge-pistolet", 0]]);
+  pose(["smg", "hSmg", "lawSmg", "machinePistol", "pdw"], [["recharge-pistolet-2", 0]]);
+  pose(["shotgun", "hShotgun", "autoShotgun"], [["cartouche", 0], ["cartouche", 0.55], ["cartouche", 1.1], ["cartouche", 1.65], ["pompe-1", 2.3]]);
+  pose(["doubleBarrel", "revolver"], [["recharge-coup-unique", 0]]);
+  return r;
+})();
 
 // Mêmes armes enregistrées à moyenne distance : utilisées pour les tirs lointains (vrai son de loin).
 const LOINTAINS = {
@@ -144,7 +164,7 @@ const NOMS = {
 
 const REGLAGES_DEFAUT = {
   actif: true, remplacer: true, volume: 1,
-  echo: true, claquements: true, retard: true, culasse: true, explosions: true,
+  echo: true, claquements: true, retard: true, culasse: true, rechargements: true, explosions: true,
   groupes: Object.fromEntries(Object.keys(NOMS).map((k) => [k, 1])),
 };
 const CLE_REGLAGES = "tirs-realistes.reglages";
@@ -154,6 +174,7 @@ export default async function setup() {
   const R = lireReglages();
   const buffers = new Map();
   const lointains = new Map();
+  const mecas = new Map();
   const loaded = new Set();
   const lastPlayed = new Map();
   const activeVoices = new Map();
@@ -318,6 +339,9 @@ export default async function setup() {
       }))).filter(Boolean);
       if (clips.length) lointains.set(group, clips);
     }
+    await Promise.all(MECA.map(async (nom) => {
+      try { const r = await fetch(new URL("./sons/meca/" + nom + ".mp3", import.meta.url)); if (r.ok) mecas.set(nom, await ctx.decodeAudioData(await r.arrayBuffer())); } catch (_) {}
+    }));
     if (!loaded.size) console.warn("[tirs réalistes] Aucun fichier son trouvé dans sons/ : les sons du jeu sont conservés.");
     publishDebug();
   }
@@ -477,18 +501,58 @@ export default async function setup() {
     }
   }
 
-  // Culasse du fusil de précision / pompe du fusil à pompe après le coup (bruits mécaniques du jeu).
+  // Bruit mécanique enregistré (culasse, pompe, rechargement), placé dans l'espace comme le jeu (portée courte).
+  function jouerMeca(nom, pos, delai = 0, vol = 1) {
+    const ctx = getContext(), buffer = mecas.get(nom);
+    if (!ctx || !buffer || !output || ctx.state !== "running") return false;
+    const L = ecouteur(globalThis.__game);
+    const ok = L && Number.isFinite(pos?.x) && Number.isFinite(pos?.z);
+    const k = ok ? attenuation(L, pos.x, pos.z, 0.55) : 1;
+    const v = 0.75 * vol * k * config.masterVolume * R.volume * volumeJeu();
+    if (v < 0.01) return true;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner?.();
+    src.buffer = buffer;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;
+    g.gain.value = v;
+    src.connect(g);
+    if (pan && ok) {
+      const cx = Math.cos(L.yaw || 0), cz = -Math.sin(L.yaw || 0);
+      pan.pan.value = Math.max(-0.85, Math.min(0.85, ((pos.x - L.x) * cx + (pos.z - L.z) * cz) / config.panRangeMeters));
+      g.connect(pan); pan.connect(output);
+    } else g.connect(output);
+    src.onended = () => setTimeout(() => { try { src.disconnect(); g.disconnect(); pan?.disconnect(); } catch (_) {} }, 300);
+    try { src.start(ctx.currentTime + delai); } catch (_) { return false; }
+    return true;
+  }
+
+  // Culasse du fusil de précision / pompe du fusil à pompe après le coup.
   function mecanique(choix, pos) {
     if (!R.culasse || !pos) return;
     const p = { x: pos.x, z: pos.z };
-    if (choix.profile === "sniper" && /antiMateriel|marksman|hMarksman/.test(choix.key)) {
-      jouerJeu("click", { ...p, vol: 0.55, pitch: 0.72, far: 0.45, wet: 0.05, offset: 0.5 });
-      jouerJeu("click", { ...p, vol: 0.5, pitch: 0.58, far: 0.45, wet: 0.05, offset: 0.78 });
-    } else if (choix.profile === "shotgun" && !/autoShotgun|doubleBarrel/.test(choix.key)) {
-      jouerJeu("click", { ...p, vol: 0.5, pitch: 0.48, far: 0.45, wet: 0.05, offset: 0.38 });
-      jouerJeu("gear_rattle", { ...p, vol: 0.25, pitch: 1.3, far: 0.45, wet: 0.05, offset: 0.42 });
-      jouerJeu("click", { ...p, vol: 0.55, pitch: 0.42, far: 0.45, wet: 0.05, offset: 0.6 });
+    if (choix.profile === "sniper" && /^(antiMateriel|marksman|hMarksman)$/.test(choix.key)) {
+      const nom = choix.key === "antiMateriel" ? "culasse-mosin" : "culasse-308";
+      if (!jouerMeca(nom, p, 0.45, 0.9)) {
+        jouerJeu("click", { ...p, vol: 0.55, pitch: 0.72, far: 0.45, wet: 0.05, offset: 0.5 });
+        jouerJeu("click", { ...p, vol: 0.5, pitch: 0.58, far: 0.45, wet: 0.05, offset: 0.78 });
+      }
+    } else if (choix.profile === "shotgun" && !/^(autoShotgun|doubleBarrel)$/.test(choix.key)) {
+      if (!jouerMeca(Math.random() < 0.6 ? "pompe-1" : "pompe-2", p, 0.32, 1)) {
+        jouerJeu("click", { ...p, vol: 0.5, pitch: 0.48, far: 0.45, wet: 0.05, offset: 0.38 });
+        jouerJeu("click", { ...p, vol: 0.55, pitch: 0.42, far: 0.45, wet: 0.05, offset: 0.6 });
+      }
     }
+  }
+
+  // Rechargement propre à chaque arme. Renvoie true si on l'a joué (le son générique du jeu est alors évité).
+  function jouerRecharge(unit, pos) {
+    if (!R.actif || !R.rechargements || !pos) return false;
+    const cle = unit?.sidearm ? "pistol" : unit?.weaponKey;
+    const seq = cle && RECHARGES[cle];
+    if (!seq || !seq.every(([n]) => mecas.has(n))) return false;
+    if (!vueTactique()) return true;
+    const p = { x: pos.x, z: pos.z };
+    for (const [nom, d] of seq) jouerMeca(nom, p, d, 1);
+    return true;
   }
 
   function rechargement(sound, choix, unit, pos) {
@@ -496,7 +560,7 @@ export default async function setup() {
     const n = (tirs.get(unit) || 0) + 1;
     tirs.set(unit, n);
     const taille = CHARGEUR[choix.profile === "smg" ? "smg" : choix.files] || 30;
-    if (n % taille === 0) try { sound.reload?.(pos); } catch (_) {}
+    if (n % taille === 0) { if (!jouerRecharge(unit, pos)) try { sound.reload?.(pos); } catch (_) {} }
   }
 
   function wrapSound(sound) {
@@ -519,6 +583,17 @@ export default async function setup() {
       return true;
     };
     try { sound.shot = wrapper; if (sound.shot === wrapper) patches.set(sound, { original, wrapper, nom: "shot" }); } catch (_) {}
+
+    // rechargements : son enregistré propre à l'arme à la place du son générique
+    if (typeof sound.reloadOf === "function" && !sound.reloadOf.__tirs) {
+      const rOrig = sound.reloadOf;
+      const reloadOf = function (unit, ...rest) {
+        try { if (unit?.pos && jouerRecharge(unit, unit.pos)) return; } catch (_) {}
+        return rOrig.call(this, unit, ...rest);
+      };
+      reloadOf.__tirs = true;
+      try { sound.reloadOf = reloadOf; patches.set({ r: sound }, { original: rOrig, wrapper: reloadOf, nom: "reloadOf", sound }); } catch (_) {}
+    }
 
     // explosions lointaines : on voit l'éclair avant d'entendre le bruit
     if (typeof sound.boom === "function" && !sound.boom.__tirs) {
@@ -552,7 +627,8 @@ export default async function setup() {
       ${inter("echo", "Écho et réverbération selon le lieu", "Ville, intérieur, terrain dégagé + écho lointain")}
       ${inter("claquements", "Claquement des balles près de la caméra")}
       ${inter("retard", "Son en retard avec la distance", "Un tir ou une explosion à 300 m s'entend ~1 s après")}
-      ${inter("culasse", "Culasse du sniper / pompe du fusil à pompe")}
+      ${inter("culasse", "Culasse du sniper / pompe du fusil à pompe (vrais enregistrements)")}
+      ${inter("rechargements", "Rechargements enregistrés propres à chaque arme")}
       ${inter("explosions", "Explosions lointaines retardées")}
       <div style="border-top:1px solid #3a3a30;margin:8px 0"></div>
       ${curseur("_volume", "Volume général", R.volume)}
@@ -586,7 +662,7 @@ export default async function setup() {
   function publishDebug() {
     globalThis.__tirsRealistes = {
       version: VERSION, reglages: R, moteurJeu: !!MOTEUR.jouer, ecouteJeu: !!MOTEUR.ecoute,
-      loadedGroups: Array.from(loaded), lointains: Array.from(lointains.keys()), missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
+      loadedGroups: Array.from(loaded), lointains: Array.from(lointains.keys()), mecas: Array.from(mecas.keys()), missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
       classify: (key, unit) => classify(key, unit),
     };
   }

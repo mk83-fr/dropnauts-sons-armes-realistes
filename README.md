@@ -13,6 +13,13 @@ Les armes à énergie, lance-flammes, lance-grenades, mortiers et armes de corps
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
 
+## Nouveautés 0.5.0
+
+- **Vrais rechargements propres à chaque arme** (« Snake's Authentic Gun Sounds », F8 Studios) : chargeur de fusil type AR, chargeur d'AK (fusils lourds et mitrailleuses), chargeur de .308 (tireurs), chargeur à verrou + culasse (anti-matériel), pistolets, pistolets-mitrailleurs, cartouches une à une puis pompe (fusils à pompe), fusil à un coup / revolver. Ils remplacent le son de rechargement générique du jeu.
+- **Vraie culasse** après chaque tir de fusil de précision (Mosin pour l'anti-matériel, .308 pour les tireurs) et **vraie pompe** après chaque tir de fusil à pompe.
+- Nouveaux coups de feu réels : 5.56, 7.62x39, 7.62x54R, .22LR.
+- Menu F4 : nouvelle case « Rechargements enregistrés propres à chaque arme ».
+
 ## Nouveautés 0.4.0
 
 - **Vraies armes enregistrées** (« The Free Firearm Sound Library », CC0) : 40 nouveaux coups de feu proches — pistolets (Walther PPQ, 1911, Bersa), revolver (S&W 642), pistolets-mitrailleurs (PPSh, Carl Gustav), fusils (AR-15, AK-47, SKS), fusils de précision (Tikka, Mosin Nagant, Springfield 1917, Savage 10), fusils à pompe (Nova, Charles Daly, Model 12, Mossberg).

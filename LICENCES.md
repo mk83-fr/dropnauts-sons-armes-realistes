@@ -25,3 +25,9 @@ Les fichiers `sons/proche/*.mp3` (coups proches) et `sons/loin/*.mp3` (mêmes ar
 Licence : CC0 (« No rights reserved »). Source : https://opengameart.org/content/the-free-firearm-sound-library
 
 Armes utilisées : Walther PPQ, Colt 1911, Bersa (pistolets) ; Smith & Wesson 642 (revolver) ; PPSh, Carl Gustav M45 (pistolets-mitrailleurs) ; AR-15, AK-47, SKS (fusils) ; Tikka T3, Mosin Nagant, Springfield 1917, Savage 10 (fusils à verrou / précision) ; Benelli Nova, Charles Daly, Winchester Model 12, Mossberg 190 (fusils à pompe).
+
+
+## Snake's Authentic Gun Sounds (F8 Studios)
+
+Les fichiers `sons/meca/*.mp3` (culasses, pompe, rechargements) et `sons/proche/*-snake*.mp3` (coups 5.56, 7.62x39, 7.62x54R, .22LR) viennent de « Snake's Authentic Gun Sounds » de F8 Studios — https://f8studios.itch.io/snakes-authentic-gun-sounds
+Enregistrements de vraies armes. Utilisation libre, y compris commerciale, sans crédit obligatoire (l'auteur accepte qu'ils soient notés CC0). Merci à F8 Studios.
