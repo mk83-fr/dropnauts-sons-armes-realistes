@@ -2,19 +2,32 @@
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 // Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
+// Coups proches : pack CC0 d'origine + « The Free Firearm Sound Library » (vraies armes enregistrées, CC0).
 const SOURCES = {
-  pistol: ["./sons/pistol-1.wav", "./sons/pistol-2.wav"],
-  rifle: ["./sons/rifle-1.wav", "./sons/rifle-2.wav", "./sons/rifle-3.wav"],
-  shotgun: ["./sons/shotgun-1.wav", "./sons/shotgun-2.wav"],
-  sniper: ["./sons/sniper-1.wav", "./sons/sniper-2.wav"],
+  pistol: ["./sons/pistol-1.wav", "./sons/pistol-2.wav", "./sons/proche/pistol-1a.mp3", "./sons/proche/pistol-1b.mp3", "./sons/proche/pistol-1c.mp3", "./sons/proche/pistol-2a.mp3", "./sons/proche/pistol-2b.mp3", "./sons/proche/pistol-3a.mp3", "./sons/proche/pistol-3b.mp3"],
+  revolver: ["./sons/proche/revolver-1a.mp3", "./sons/proche/revolver-1b.mp3"],
+  smg: ["./sons/proche/smg-1a.mp3", "./sons/proche/smg-1b.mp3", "./sons/proche/smg-1c.mp3", "./sons/proche/smg-2a.mp3", "./sons/proche/smg-2b.mp3", "./sons/proche/smg-2c.mp3"],
+  rifle: ["./sons/rifle-1.wav", "./sons/rifle-2.wav", "./sons/rifle-3.wav", "./sons/proche/rifle-1a.mp3", "./sons/proche/rifle-1b.mp3", "./sons/proche/rifle-2a.mp3", "./sons/proche/rifle-2b.mp3", "./sons/proche/rifle-2c.mp3", "./sons/proche/rifle-3a.mp3", "./sons/proche/rifle-3b.mp3", "./sons/proche/rifle-3c.mp3"],
+  shotgun: ["./sons/shotgun-1.wav", "./sons/shotgun-2.wav", "./sons/proche/shotgun-1a.mp3", "./sons/proche/shotgun-1b.mp3", "./sons/proche/shotgun-2a.mp3", "./sons/proche/shotgun-2b.mp3", "./sons/proche/shotgun-3a.mp3", "./sons/proche/shotgun-3b.mp3", "./sons/proche/shotgun-4a.mp3", "./sons/proche/shotgun-4b.mp3"],
+  sniper: ["./sons/sniper-1.wav", "./sons/sniper-2.wav", "./sons/proche/sniper-1a.mp3", "./sons/proche/sniper-1b.mp3", "./sons/proche/sniper-2a.mp3", "./sons/proche/sniper-2b.mp3", "./sons/proche/sniper-2c.mp3", "./sons/proche/sniper-3a.mp3", "./sons/proche/sniper-3b.mp3", "./sons/proche/sniper-4a.mp3", "./sons/proche/sniper-4b.mp3"],
   machine: ["./sons/machinegun-heavy.wav"],
   vehicleMg: ["./sons/machinegun-vehicle.wav", "./sons/machinegun-heavy.wav"],
   autocannon: ["./sons/autocannon.mp3"],
   cannon: ["./sons/tank-cannon-near.mp3"],
   rocket: ["./sons/rocket-launch.mp3"],
+};
+
+// Mêmes armes enregistrées à moyenne distance : utilisées pour les tirs lointains (vrai son de loin).
+const LOINTAINS = {
+  pistol: ["./sons/loin/pistol-1a.mp3", "./sons/loin/pistol-1b.mp3", "./sons/loin/pistol-2a.mp3", "./sons/loin/pistol-2b.mp3", "./sons/loin/pistol-3a.mp3", "./sons/loin/pistol-3b.mp3"],
+  revolver: ["./sons/loin/revolver-1a.mp3", "./sons/loin/revolver-1b.mp3"],
+  smg: ["./sons/loin/smg-1a.mp3", "./sons/loin/smg-1b.mp3", "./sons/loin/smg-2a.mp3", "./sons/loin/smg-2b.mp3"],
+  rifle: ["./sons/loin/rifle-1a.mp3", "./sons/loin/rifle-1b.mp3", "./sons/loin/rifle-2a.mp3", "./sons/loin/rifle-2b.mp3", "./sons/loin/rifle-3a.mp3", "./sons/loin/rifle-3b.mp3"],
+  shotgun: ["./sons/loin/shotgun-1a.mp3", "./sons/loin/shotgun-1b.mp3", "./sons/loin/shotgun-2a.mp3", "./sons/loin/shotgun-2b.mp3", "./sons/loin/shotgun-3a.mp3", "./sons/loin/shotgun-3b.mp3", "./sons/loin/shotgun-4a.mp3", "./sons/loin/shotgun-4b.mp3"],
+  sniper: ["./sons/loin/sniper-1a.mp3", "./sons/loin/sniper-1b.mp3", "./sons/loin/sniper-2a.mp3", "./sons/loin/sniper-2b.mp3", "./sons/loin/sniper-3a.mp3", "./sons/loin/sniper-3b.mp3", "./sons/loin/sniper-4a.mp3", "./sons/loin/sniper-4b.mp3"],
 };
 
 // Fichiers qui contiennent une rafale : position (s) du début de chaque coup.
@@ -28,6 +41,8 @@ const DEBUTS = {
 
 // Catégorie de secours si les fichiers d'une catégorie manquent.
 const SECOURS = {
+  smg: "rifle",
+  revolver: "pistol",
   vehicleMg: "machine",
   machine: "vehicleMg",
   sniper: "rifle",
@@ -39,7 +54,7 @@ const SECOURS = {
 // (multiplie la portée de la caméra, comme le jeu le fait pour les armes lourdes).
 const PROFILES = {
   pistol:     { gain: 0.66, clip: 0.55, gap: 85,  pitch: 0.035, reach: 1.1 },
-  smg:        { gain: 0.5,  clip: 0.32, gap: 45,  pitch: 0.03,  reach: 1.1 },
+  smg:        { gain: 0.52, clip: 0.4,  gap: 45,  pitch: 0.03,  reach: 1.1 },
   rifle:      { gain: 0.62, clip: 0.72, gap: 50,  pitch: 0.025, reach: 1.1 },
   shotgun:    { gain: 0.72, clip: 0.78, gap: 130, pitch: 0.025, reach: 1.1 },
   sniper:     { gain: 0.78, clip: 1.18, gap: 220, pitch: 0.02,  reach: 1.4 },
@@ -58,10 +73,10 @@ const INFANTERIE = {
   pistol: ["pistol", "pistol", 1], sidearm: ["pistol", "pistol", 1],
   hPistol: ["pistol", "pistol", 1.04], hSidearm: ["pistol", "pistol", 1.04],
   lawPistol: ["pistol", "pistol", 1], colonistPistol: ["pistol", "pistol", 1.06],
-  revolver: ["pistol", "pistol", 0.9],
+  revolver: ["revolver", "pistol", 1],
   // pistolets-mitrailleurs : son de fusil plus court et plus aigu
-  smg: ["rifle", "smg", 1.14], hSmg: ["rifle", "smg", 1.16], lawSmg: ["rifle", "smg", 1.14],
-  machinePistol: ["rifle", "smg", 1.2], pdw: ["rifle", "smg", 1.12],
+  smg: ["smg", "smg", 1], hSmg: ["smg", "smg", 1.03], lawSmg: ["smg", "smg", 1],
+  machinePistol: ["smg", "smg", 1.08], pdw: ["smg", "smg", 1.04],
   // fusils d'assaut
   rifle: ["rifle", "rifle", 1], carbine: ["rifle", "rifle", 1.05], bullpup: ["rifle", "rifle", 1.03],
   hRifle: ["rifle", "rifle", 0.97], militiaRifle: ["rifle", "rifle", 0.98],
@@ -95,7 +110,7 @@ const VEHICULES = {
 };
 
 // Taille de chargeur utilisée par le jeu pour jouer le son de rechargement.
-const CHARGEUR = { rifle: 30, smg: 32, pistol: 15, machine: 100, sniper: 10, shotgun: 7,
+const CHARGEUR = { rifle: 30, smg: 32, pistol: 15, revolver: 6, machine: 100, sniper: 10, shotgun: 7,
   vehicleMg: 200, autocannon: 40, cannon: 8, rocket: 1 };
 
 const DEFAULT_CONFIG = {
@@ -138,6 +153,7 @@ export default async function setup() {
   const config = await readConfig();
   const R = lireReglages();
   const buffers = new Map();
+  const lointains = new Map();
   const loaded = new Set();
   const lastPlayed = new Map();
   const activeVoices = new Map();
@@ -295,6 +311,13 @@ export default async function setup() {
       const valid = clips.filter(Boolean);
       if (valid.length) { buffers.set(group, valid); loaded.add(group); }
     }
+    for (const [group, paths] of Object.entries(LOINTAINS)) {
+      if (disposed) return;
+      const clips = (await Promise.all(paths.map(async (path) => {
+        try { const r = await fetch(new URL(path, import.meta.url)); return r.ok ? await ctx.decodeAudioData(await r.arrayBuffer()) : null; } catch (_) { return null; }
+      }))).filter(Boolean);
+      if (clips.length) lointains.set(group, clips);
+    }
     if (!loaded.size) console.warn("[tirs réalistes] Aucun fichier son trouvé dans sons/ : les sons du jeu sont conservés.");
     publishDebug();
   }
@@ -356,7 +379,9 @@ export default async function setup() {
     // couches du jeu : écho lointain + claquement sur les murs (selon le lieu)
     if (R.echo && ok) {
       const queue = QUEUE[choix.profile];
-      if (partLoin > 0.05 && queue) jouerJeu(queue, { x, z, vol: JEU.queue.vol * partLoin * R.volume * (R.groupes[choix.profile] ?? 1), far: profile.reach * JEU.queue.reach, wet: 0.3, offset: retard });
+      const vraiLoin = lointains.get(choix.files);
+      if (partLoin > 0.05 && vraiLoin?.length) jouerLoin(ctx, vraiLoin, partLoin, L, x, z, profile, choix, retard);
+      else if (partLoin > 0.05 && queue) jouerJeu(queue, { x, z, vol: JEU.queue.vol * partLoin * R.volume * (R.groupes[choix.profile] ?? 1), far: profile.reach * JEU.queue.reach, wet: 0.3, offset: retard });
       const k = attenuation(L, x, z, profile.reach);
       if (k > JEU.slap.minV && now - (lastPlayed.get("slap") ?? -1e9) > JEU.slap.gap) {
         const nom = "gun_slap_" + (L.space === "building" || L.space === "ship" || L.space === "cave" ? "indoor" : L.space === "street" ? "urban" : "open");
@@ -412,6 +437,26 @@ export default async function setup() {
       return false;
     }
     return true;
+  }
+
+  // Vrai enregistrement « à moyenne distance » de la même arme, mélangé selon la distance.
+  function jouerLoin(ctx, clips, part, L, x, z, profile, choix, retard) {
+    const buffer = clips[Math.floor(Math.random() * clips.length)];
+    const k = attenuation(L, x, z, profile.reach * JEU.queue.reach);
+    const vol = 0.9 * part * k * config.masterVolume * R.volume * (R.groupes[choix.profile] ?? 1) * profile.gain * volumeJeu();
+    if (vol < 0.01) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner?.();
+    src.buffer = buffer;
+    src.playbackRate.value = choix.rate * (1 + (Math.random() * 2 - 1) * profile.pitch);
+    g.gain.value = vol;
+    src.connect(g);
+    if (pan) {
+      const cx = Math.cos(L.yaw || 0), cz = -Math.sin(L.yaw || 0);
+      pan.pan.value = Math.max(-0.85, Math.min(0.85, ((x - L.x) * cx + (z - L.z) * cz) / config.panRangeMeters));
+      g.connect(pan); pan.connect(output);
+    } else g.connect(output);
+    src.onended = () => setTimeout(() => { try { src.disconnect(); g.disconnect(); pan?.disconnect(); } catch (_) {} }, 500);
+    try { src.start(ctx.currentTime + retard); } catch (_) {}
   }
 
   // Claquement supersonique d'une balle qui passe près de la caméra (son du jeu).
@@ -541,7 +586,7 @@ export default async function setup() {
   function publishDebug() {
     globalThis.__tirsRealistes = {
       version: VERSION, reglages: R, moteurJeu: !!MOTEUR.jouer, ecouteJeu: !!MOTEUR.ecoute,
-      loadedGroups: Array.from(loaded), missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
+      loadedGroups: Array.from(loaded), lointains: Array.from(lointains.keys()), missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
       classify: (key, unit) => classify(key, unit),
     };
   }

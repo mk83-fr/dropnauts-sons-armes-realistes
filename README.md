@@ -13,6 +13,12 @@ Les armes à énergie, lance-flammes, lance-grenades, mortiers et armes de corps
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
 
+## Nouveautés 0.4.0
+
+- **Vraies armes enregistrées** (« The Free Firearm Sound Library », CC0) : 40 nouveaux coups de feu proches — pistolets (Walther PPQ, 1911, Bersa), revolver (S&W 642), pistolets-mitrailleurs (PPSh, Carl Gustav), fusils (AR-15, AK-47, SKS), fusils de précision (Tikka, Mosin Nagant, Springfield 1917, Savage 10), fusils à pompe (Nova, Charles Daly, Model 12, Mossberg).
+- **Vrais sons de loin** : les mêmes armes enregistrées à moyenne distance ; plus un tir est loin, plus on entend cet enregistrement à la place du coup sec.
+- Les pistolets-mitrailleurs et les revolvers ont maintenant leurs propres sons.
+
 ## Nouveautés 0.3.0
 
 - **Écho et réverbération selon le lieu** : le mod garde les couches du moteur audio du jeu (écho lointain qui roule, claquement sur les façades) et ajoute une réverbération selon l'endroit où se trouve la caméra (intérieur, rue, terrain dégagé). Un tir lointain s'entend comme un « pop » sourd suivi d'un écho.
