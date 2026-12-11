@@ -17,6 +17,15 @@ const SOURCES = {
   rocket: ["./sons/rocket-launch.mp3"],
 };
 
+// Fichiers qui contiennent une rafale : position (s) du début de chaque coup.
+// Chaque tir joue un seul coup pris au hasard, au lieu du début de la rafale
+// (machinegun-vehicle.wav commence par 0,5 s de quasi-silence).
+const DEBUTS = {
+  "machinegun-vehicle.wav": [0.485, 0.58, 0.67, 0.75, 0.82, 0.89, 0.955, 1.02, 1.09, 1.16,
+    1.23, 1.295, 1.36, 1.425, 1.49, 1.555, 1.625, 1.69, 1.755, 1.82, 1.88, 1.945, 2.01, 2.075],
+  "machinegun-heavy.wav": [0, 0.172, 0.347, 0.522, 0.697, 0.877, 1.052, 1.227, 1.402],
+};
+
 // Catégorie de secours si les fichiers d'une catégorie manquent.
 const SECOURS = {
   vehicleMg: "machine",
@@ -34,8 +43,8 @@ const PROFILES = {
   rifle:      { gain: 0.62, clip: 0.72, gap: 50,  pitch: 0.025, reach: 1.1 },
   shotgun:    { gain: 0.72, clip: 0.78, gap: 130, pitch: 0.025, reach: 1.1 },
   sniper:     { gain: 0.78, clip: 1.18, gap: 220, pitch: 0.02,  reach: 1.4 },
-  machine:    { gain: 0.5,  clip: 0.28, gap: 70,  pitch: 0.03,  reach: 1.1 },
-  vehicleMg:  { gain: 0.56, clip: 0.32, gap: 70,  pitch: 0.025, reach: 1.2 },
+  machine:    { gain: 0.5,  clip: 0.17, gap: 70,  pitch: 0.03,  reach: 1.1 },
+  vehicleMg:  { gain: 0.56, clip: 0.1,  gap: 60,  pitch: 0.025, reach: 1.2 },
   autocannon: { gain: 0.64, clip: 0.62, gap: 140, pitch: 0.018, reach: 1.8 },
   cannon:     { gain: 0.84, clip: 1.4,  gap: 700, pitch: 0.012, reach: 1.8 },
   rocket:     { gain: 0.72, clip: 1.35, gap: 180, pitch: 0.02,  reach: 1.8 },
@@ -210,7 +219,10 @@ export default async function setup() {
         try {
           const response = await fetch(new URL(path, import.meta.url));
           if (!response.ok) return null;
-          return await ctx.decodeAudioData(await response.arrayBuffer());
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          const debuts = DEBUTS[path.split("/").pop()];
+          if (debuts) buffer._debuts = debuts.filter((t) => t < buffer.duration - 0.05);
+          return buffer;
         } catch (_) {
           return null;
         }
@@ -302,7 +314,9 @@ export default async function setup() {
     const pan = ctx.createStereoPanner?.();
     const variation = (Math.random() * 2 - 1) * profile.pitch;
     const rate = choix.rate * (1 + variation);
-    const duration = Math.min(profile.clip, buffer.duration / rate);
+    const debuts = buffer._debuts;
+    const offset = debuts?.length ? debuts[Math.floor(Math.random() * debuts.length)] : 0;
+    const duration = Math.min(profile.clip, (buffer.duration - offset) / rate);
     const t0 = ctx.currentTime;
 
     source.buffer = buffer;
@@ -333,7 +347,7 @@ export default async function setup() {
       try { source.disconnect(); filtre.disconnect(); gain.disconnect(); pan?.disconnect(); } catch (_) {}
     };
     try {
-      source.start(t0, 0, duration * rate + 0.02);
+      source.start(t0, offset, duration * rate + 0.02);
       return true;
     } catch (_) {
       activeVoices.set(choix.profile, Math.max(0, (activeVoices.get(choix.profile) || 1) - 1));

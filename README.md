@@ -24,7 +24,7 @@ Le dossier `sons/` doit contenir ces fichiers (noms exacts) :
 | `shotgun-1.wav`, `shotgun-2.wav` | fusils à pompe |
 | `sniper-1.wav`, `sniper-2.wav` | fusils de précision, anti-matériel |
 | `machinegun-heavy.wav` | mitrailleuses d'infanterie |
-| `machinegun-vehicle.wav` | mitrailleuses de véhicules |
+| `machinegun-vehicle.wav` | mitrailleuses de véhicules (rafale : un coup est pris au hasard à chaque tir) |
 | `autocannon.mp3` | autocanons, canons antiaériens |
 | `tank-cannon-near.mp3` | canons de char, obusiers |
 | `rocket-launch.mp3` | roquettes et missiles |
