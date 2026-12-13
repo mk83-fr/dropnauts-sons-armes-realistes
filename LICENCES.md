@@ -31,3 +31,21 @@ Armes utilisées : Walther PPQ, Colt 1911, Bersa (pistolets) ; Smith & Wesson 64
 
 Les fichiers `sons/meca/*.mp3` (culasses, pompe, rechargements) et `sons/proche/*-snake*.mp3` (coups 5.56, 7.62x39, 7.62x54R, .22LR) viennent de « Snake's Authentic Gun Sounds » de F8 Studios — https://f8studios.itch.io/snakes-authentic-gun-sounds
 Enregistrements de vraies armes. Utilisation libre, y compris commerciale, sans crédit obligatoire (l'auteur accepte qu'ils soient notés CC0). Merci à F8 Studios.
+
+
+## Explosions (CC0)
+
+Les fichiers `sons/explosions/*-proche.mp3` viennent de deux enregistrements CC0 de Freesound, repris du « Modern Military Weapons Sound Pack » de hamsunqiu (fichiers fx_exp_single_near_01/02) :
+
+- Obus, roquettes : [florianreichelt, Explosion](https://freesound.org/people/florianreichelt/sounds/563010/) — CC0.
+- Grenades : [SamsterBirdies, Explosion / Gun](https://freesound.org/people/SamsterBirdies/sounds/587445/) — CC0.
+
+Les fichiers `*-loin.mp3` sont dérivés des mêmes enregistrements (filtre passe-bas, échos de terrain, fondu).
+
+## Impacts (CC0)
+
+Les fichiers `sons/impacts/*.mp3` viennent de « Impact Sounds » de Kenney (www.kenney.nl), licence CC0. Crédit non obligatoire.
+
+## Sons synthétisés
+
+Sifflements d'obus, douilles, ricochets, lance-grenades, mortier, acouphène et débris sont synthétisés par le mod (`effets.js`) : aucun fichier.

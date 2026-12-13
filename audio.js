@@ -2,7 +2,8 @@
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
+import { creerEffets, FICHIERS } from "./effets.js?v=0.6.0";
 
 // Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
 // Coups proches : pack CC0 d'origine + « The Free Firearm Sound Library » (vraies armes enregistrées, CC0).
@@ -160,11 +161,16 @@ const NOMS = {
   pistol: "Pistolets", smg: "Pistolets-mitrailleurs", rifle: "Fusils d'assaut", shotgun: "Fusils à pompe",
   sniper: "Fusils de précision", machine: "Mitrailleuses", vehicleMg: "Mitrailleuses de véhicule",
   autocannon: "Autocanons / antiaérien", cannon: "Canons de char / obusiers", rocket: "Roquettes / missiles",
+  lanceur: "Lance-grenades / mortiers", explosion: "Explosions", impact: "Impacts et ricochets", douille: "Douilles",
 };
+const MAX_VOIX = 40;          // sons du mod joués en même temps, au-delà les plus faibles sont sautés
+const RAFALE = new Set(["machine", "vehicleMg", "smg", "rifle"]);
 
 const REGLAGES_DEFAUT = {
   actif: true, remplacer: true, volume: 1,
   echo: true, claquements: true, retard: true, culasse: true, rechargements: true, explosions: true,
+  explosionsReelles: true, lanceurs: true, sifflements: true, douilles: true, impacts: true, gore: true,
+  assourdissement: true, occlusion: true, finRafale: true, variete: true, limiteVoix: true,
   groupes: Object.fromEntries(Object.keys(NOMS).map((k) => [k, 1])),
 };
 const CLE_REGLAGES = "tirs-realistes.reglages";
@@ -183,8 +189,13 @@ export default async function setup() {
   let ownContext = null, output = null, outputCtx = null, reverbs = null;
   let interval = 0, disposed = false;
   let reglagesJeu = { volume: 1, lu: -Infinity };
+  const NB = {};                 // nouveaux échantillons (explosions, impacts)
+  let FX = null, voixTotales = 0, routeJeu = false;
+  const sifflements = [];        // obus en approche (coupés à l'impact)
+  const derniersTirs = [];       // pour le calibre des douilles
+  const rafales = new WeakMap(); // fin de rafale par unité
   // fonctions du moteur audio du jeu (trouvées par leur forme dans le module du jeu)
-  const MOTEUR = { jouer: null, ecoute: null };
+  const MOTEUR = { jouer: null, ecoute: null, mix: null, batiments: null };
 
   function lireReglages() {
     try {
@@ -207,7 +218,11 @@ export default async function setup() {
           if (/^function \w*\(\w+,\{x:\w+,z:\w+,vol:\w+=1,pitch:\w+=1,far:\w+=1,wet:/.test(src.slice(0, 90)) || (/\.clips\.get\(/.test(src) && /createBufferSource/.test(src) && /playbackRate/.test(src) && src.length < 1500)) MOTEUR.jouer = v;
         }
         else if (v && typeof v === "object" && !MOTEUR.ecoute && "range" in v && "yaw" in v && "space" in v && "x" in v && "z" in v) MOTEUR.ecoute = v;
+        if (v && typeof v === "object" && !MOTEUR.mix && "muffle" in v && "out" in v && "bus" in v && v.muffle?.frequency) MOTEUR.mix = v;
       }
+      relierSortie();
+      const ug = urls.find((n) => /\/assets\/garrison-occupy-[^/?#]+\.js$/.test(n));
+      if (ug) { const G = await import(ug); if (typeof G.buildings === "function") MOTEUR.batiments = G.buildings; }
     } catch (_) {}
     publishDebug();
   }
@@ -234,6 +249,14 @@ export default async function setup() {
     } catch (_) { output = ctx.destination; }
     outputCtx = ctx;
     reverbs = construireReverbs(ctx);
+    FX = creerEffets(ctx);
+    routeJeu = false; relierSortie();
+  }
+  // nos sons entrent dans le bus « effets » du jeu : réglages de volume, pause, sourdine et étouffement communs
+  function relierSortie() {
+    const M = MOTEUR.mix, sfx = M?.bus?.sfx;
+    if (routeJeu || !output || !sfx || M.ctx !== outputCtx || output === outputCtx?.destination) return;
+    try { output.disconnect(); output.connect(sfx); routeJeu = true; } catch (_) { try { output.connect(outputCtx.destination); } catch (__) {} }
   }
 
   // Réverbérations synthétiques selon le lieu où se trouve la caméra.
@@ -294,6 +317,7 @@ export default async function setup() {
 
   // --- Réglages audio du jeu (Options › Son) : volume général × effets, et sourdine.
   function volumeJeu() {
+    if (routeJeu) return 1 / 0.64;
     const now = performance.now();
     if (now - reglagesJeu.lu < 1000) return reglagesJeu.volume;
     reglagesJeu.lu = now;
@@ -342,6 +366,12 @@ export default async function setup() {
     await Promise.all(MECA.map(async (nom) => {
       try { const r = await fetch(new URL("./sons/meca/" + nom + ".mp3", import.meta.url)); if (r.ok) mecas.set(nom, await ctx.decodeAudioData(await r.arrayBuffer())); } catch (_) {}
     }));
+    await Promise.all(Object.entries(FICHIERS).map(async ([cle, paths]) => {
+      const l = (await Promise.all(paths.map(async (path) => {
+        try { const r = await fetch(new URL(path, import.meta.url)); return r.ok ? await ctx.decodeAudioData(await r.arrayBuffer()) : null; } catch (_) { return null; }
+      }))).filter(Boolean);
+      if (l.length) NB[cle] = l;
+    }));
     if (!loaded.size) console.warn("[tirs réalistes] Aucun fichier son trouvé dans sons/ : les sons du jeu sont conservés.");
     publishDebug();
   }
@@ -351,7 +381,10 @@ export default async function setup() {
     if (!key) return null;
     const infantry = unit?.weaponKey === key || key === "pistol" || key === "launcher";
     let entry = infantry ? INFANTERIE[key] : VEHICULES[key] || INFANTERIE[key];
-    if (!entry && key === "launcher" && unit?.weaponKey) entry = INFANTERIE[unit.weaponKey];
+    if (key === "launcher" && unit?.weaponKey) entry = INFANTERIE[unit.weaponKey]?.[0] === "rocket" ? INFANTERIE[unit.weaponKey] : null;
+    // lance-grenades et mortiers (tir en cloche) : sons synthétisés par effets.js
+    if (!entry && R.lanceurs && (key === "launcher" || unit?.w?.lob || /mortar|grenad|^u?gl$|^agl$|gunLauncher/i.test(key)))
+      return { files: null, profile: "lanceur", rate: 1, key, mortier: /mortar/i.test(key) || /mortar/i.test(unit?.weaponKey || "") };
     if (!entry) return null;
     let [files, profile, rate] = entry;
     if (!loaded.has(files)) {
@@ -376,7 +409,119 @@ export default async function setup() {
     return o >= 1 ? 0 : (1 - o) * (1 - o) * 0.85 + (1 - o) * 0.15;
   };
 
+  // ===== OCCLUSION : un bâtiment entre la source et la caméra rend le son plus sourd =====
+  const OCC = { liste: null, lu: -1e9, cellules: new Map(), cache: new Map() };
+  const dansRect = (b, x, z) => { const c = Math.cos(b.yaw || 0), s = Math.sin(b.yaw || 0), dx = x - b.x, dz = z - b.z;
+    return Math.abs(dx * c - dz * s) <= b.w / 2 && Math.abs(dx * s + dz * c) <= b.d / 2; };
+  function batiments() {
+    const now = performance.now();
+    if (now - OCC.lu < 1500) return OCC.cellules;
+    OCC.lu = now; OCC.cellules = new Map(); OCC.cache.clear();
+    let l = []; try { l = MOTEUR.batiments?.(globalThis.__game) || []; } catch (_) {}
+    for (const b of l) {
+      if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.w) || !Number.isFinite(b.d)) continue;
+      const r = Math.hypot(b.w, b.d) / 2;
+      for (let cx = Math.floor((b.x - r) / 16); cx <= Math.floor((b.x + r) / 16); cx++)
+        for (let cz = Math.floor((b.z - r) / 16); cz <= Math.floor((b.z + r) / 16); cz++) {
+          const k = cx * 65536 + cz; let c = OCC.cellules.get(k); if (!c) OCC.cellules.set(k, c = []); c.push(b);
+        }
+    }
+    return OCC.cellules;
+  }
+  function occlus(L, x, z) {
+    if (!R.occlusion || !L || !MOTEUR.batiments || !Number.isFinite(x)) return false;
+    const d = Math.hypot(x - L.x, z - L.z); if (d < 6) return false;
+    const cle = Math.round(x / 2) + ":" + Math.round(z / 2) + ":" + Math.round(L.x / 4) + ":" + Math.round(L.z / 4);
+    const c0 = OCC.cache.get(cle); if (c0 && performance.now() - c0.t < 600) return c0.v;
+    const cel = batiments(); let v = false;
+    const n = Math.min(60, Math.ceil(d / 2));
+    for (let i = 1; i < n && !v; i++) {
+      const px = x + (L.x - x) * i / n, pz = z + (L.z - z) * i / n;
+      const liste = cel.get(Math.floor(px / 16) * 65536 + Math.floor(pz / 16)); if (!liste) continue;
+      for (const b of liste) if (dansRect(b, px, pz) && !dansRect(b, L.x, L.z) && !dansRect(b, x, z)) { v = true; break; }
+    }
+    if (OCC.cache.size > 400) OCC.cache.clear();
+    OCC.cache.set(cle, { v, t: performance.now() });
+    return v;
+  }
+  const lieu = (L) => L?.space === "building" || L?.space === "ship" || L?.space === "cave" ? "indoor" : L?.space === "street" ? "urban" : "open";
+
+  // voie spatiale d'un nouvel effet : volume selon la distance, côté, lieu, retard du son, occlusion.
+  // far : portée relative (comme le jeu) · groupe : curseur de volume · prio : jamais sauté par la limite de voix
+  function voie(pos, { far = 1, groupe = "explosion", dur = 3, retardOk = true, vol = 1, prio = false, wet = 1 } = {}) {
+    const ctx = getContext();
+    if (!ctx || !output || !FX || ctx.state !== "running") return null;
+    const L = ecouteur(globalThis.__game);
+    const x = pos?.x, z = pos?.z, ok = L && Number.isFinite(x) && Number.isFinite(z);
+    const distance = ok ? Math.hypot(x - L.x, z - L.z) : 0;
+    const k = ok ? Math.min(1, distance / (L.range * far)) : 0;
+    const att = ok ? attenuation(L, x, z, far) : 1;
+    const occ = ok && occlus(L, x, z);
+    const v = vol * att * (occ ? 0.55 : 1) * config.masterVolume * R.volume * (R.groupes[groupe] ?? 1) * volumeJeu();
+    if (v < 0.008) return null;
+    if (R.limiteVoix && !prio && voixTotales >= MAX_VOIX && v < 0.3) return null;
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(), pan = ctx.createStereoPanner?.();
+    g.gain.value = v; lp.type = "lowpass"; lp.frequency.value = occ ? 1000 : 16000 * (1 - k * 0.82) + 900; lp.Q.value = 0.5;
+    g.connect(lp);
+    let sortie = lp;
+    if (pan && ok) { const cx = Math.cos(L.yaw || 0), cz = -Math.sin(L.yaw || 0); pan.pan.value = Math.max(-0.85, Math.min(0.85, ((x - L.x) * cx + (z - L.z) * cz) / config.panRangeMeters)); lp.connect(pan); sortie = pan; }
+    sortie.connect(output);
+    let envoi = null;
+    if (R.echo && reverbs) { const rv = reverbs[lieu(L)]; if (rv) { envoi = ctx.createGain(); envoi.gain.value = rv.wet * wet * (0.6 + k) * (occ ? 1.5 : 1) * (routeJeu ? 0.6 : 1); sortie.connect(envoi); envoi.connect(rv.entree); } }
+    voixTotales++;
+    setTimeout(() => { voixTotales = Math.max(0, voixTotales - 1); try { g.disconnect(); lp.disconnect(); pan?.disconnect(); envoi?.disconnect(); } catch (_) {} }, (dur + 1.5) * 1000);
+    const retard = R.retard && retardOk && distance > 25 ? distance / VITESSE_SON : 0;
+    return { n: g, t: ctx.currentTime + retard, k, distance, L, occ };
+  }
+
+  // ===== ASSOURDISSEMENT : explosion toute proche, tout s'étouffe et l'oreille siffle =====
+  let finAssourdi = 0;
+  function assourdir(t, force) {
+    if (!R.assourdissement || !FX) return;
+    const ctx = getContext(); if (!ctx) return;
+    const f = MOTEUR.mix?.muffle?.frequency;
+    if (f && MOTEUR.mix.ctx === ctx) {
+      try {
+        f.cancelScheduledValues(t); f.setValueAtTime(Math.max(300, f.value), t);
+        f.exponentialRampToValueAtTime(330, t + 0.04);
+        f.setValueAtTime(330, t + 0.5 + force);
+        f.setTargetAtTime(20000, t + 0.5 + force, 1.1 + force * 0.6);
+      } catch (_) {}
+    }
+    if (performance.now() < finAssourdi) return;          // un seul sifflement à la fois
+    finAssourdi = performance.now() + (2.5 + 3.5 * force) * 1000;
+    const dest = ctx.createGain(); dest.gain.value = config.masterVolume * R.volume * (routeJeu ? 0.62 : 1);
+    dest.connect(MOTEUR.mix?.hold?.master && MOTEUR.mix.ctx === ctx ? MOTEUR.mix.hold.master : output);   // le sifflement n'est pas étouffé
+    const e = FX.acouphene(dest, t + 0.05, { force });
+    setTimeout(() => { try { dest.disconnect(); } catch (_) {} }, (e - ctx.currentTime + 1) * 1000);
+  }
+
+  // ===== EXPLOSIONS réelles =====
+  function exploser(pos, puissance = 1, lourde = false) {
+    if (!R.actif || !R.explosionsReelles || !NB.grenadeProche || !vueTactique()) return false;
+    const v = voie(pos, { far: 2.2, groupe: "explosion", dur: lourde ? 6 : 4.5, vol: 1.15 * Math.min(1.4, 0.7 + 0.3 * puissance), prio: true, wet: 1.2 });
+    if (!v) return true;                                   // trop loin : rien à entendre
+    FX.explosion(v.n, v.t, NB, { k: v.k, puissance, lourde });
+    if (v.k < 0.3 && !v.occ) FX.debris(v.n, v.t, NB, { quantite: (lourde ? 1.2 : 0.7) * (1 - v.k), metal: lourde });
+    // coupe les obus en approche à cet endroit
+    for (const w of sifflements) if (Math.hypot(w.x - pos.x, w.z - pos.z) < 18) try { w.g.gain.cancelScheduledValues(v.t); w.g.gain.setTargetAtTime(0.0001, v.t, 0.02); } catch (_) {}
+    if (v.distance < (lourde ? 16 : 11) * Math.sqrt(puissance)) assourdir(v.t, Math.max(0.3, Math.min(1, 1 - v.distance / (lourde ? 18 : 12)) * (lourde ? 1 : 0.6)));
+    return true;
+  }
+  function siffler(pos, type) {
+    if (!R.actif || !R.sifflements || !vueTactique()) return false;
+    const dur = type === "mortier" ? 1.5 : 2.0;
+    const v = voie(pos, { far: 1.6, groupe: "explosion", dur, retardOk: false, prio: true, wet: 0.6 });
+    if (!v) return true;
+    const g = getContext().createGain(); g.connect(v.n);
+    FX.sifflement(g, v.t, { dur, type });
+    const w = { x: pos.x, z: pos.z, g }; sifflements.push(w);
+    setTimeout(() => { const i = sifflements.indexOf(w); if (i >= 0) sifflements.splice(i, 1); try { g.disconnect(); } catch (_) {} }, (dur + 1) * 1000);
+    return true;
+  }
+
   function play(choix, game, pos, unit) {
+    if (choix.profile === "lanceur") return lancer(choix, pos);
     const ctx = getContext();
     const clips = buffers.get(choix.files);
     const profile = PROFILES[choix.profile];
@@ -387,6 +532,7 @@ export default async function setup() {
     const cle = unit && typeof unit === "object" ? unit : choix.profile;
     if (now - (lastPlayed.get(cle) ?? -Infinity) < profile.gap) return true;
     if ((activeVoices.get(choix.profile) || 0) >= config.maxVoicesPerGroup) return true;
+    if (R.limiteVoix && voixTotales >= MAX_VOIX * 1.5) return true;
 
     const L = ecouteur(game);
     const x = pos?.x, z = pos?.z, ok = L && Number.isFinite(x) && Number.isFinite(z);
@@ -414,8 +560,11 @@ export default async function setup() {
       }
     }
     if (volume < 0.01) return true;
+    if (R.limiteVoix && voixTotales >= MAX_VOIX && volume < 0.15) return true;   // trop de sons : les tirs lointains sont sautés
+    const occ = ok && occlus(L, x, z);
+    noterTir(choix, pos, unit, L);
 
-    const buffer = clips[Math.floor(Math.random() * clips.length)];
+    const buffer = R.variete && FX ? FX.choisir(clips) : clips[Math.floor(Math.random() * clips.length)];
     const source = ctx.createBufferSource();
     const g = ctx.createGain();
     const filtre = ctx.createBiquadFilter();
@@ -429,11 +578,12 @@ export default async function setup() {
     source.buffer = buffer;
     source.playbackRate.value = rate;
     filtre.type = "lowpass";
-    filtre.frequency.value = 16000 * (1 - loin * 0.82) + 900;
+    filtre.frequency.value = occ ? 1100 : 16000 * (1 - loin * 0.82) + 900;
     filtre.Q.value = 0.5;
     const fondu = Math.min(0.08, duration * 0.3);
-    g.gain.setValueAtTime(volume, t0);
-    g.gain.setValueAtTime(volume, t0 + Math.max(0, duration - fondu));
+    const vol = volume * (occ ? 0.55 : 1) * (R.variete ? Math.pow(10, (Math.random() * 2.4 - 1.2) / 20) : 1);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.setValueAtTime(vol, t0 + Math.max(0, duration - fondu));
     g.gain.linearRampToValueAtTime(0.0001, t0 + duration);
     source.connect(filtre);
     filtre.connect(g);
@@ -448,18 +598,52 @@ export default async function setup() {
     let envoi = null;
     if (R.echo && reverbs) {
       const rv = reverbs[L?.space === "building" || L?.space === "ship" || L?.space === "cave" ? "indoor" : L?.space === "street" ? "urban" : "open"];
-      if (rv) { envoi = ctx.createGain(); envoi.gain.value = rv.wet * (0.6 + loin); sortie.connect(envoi); envoi.connect(rv.entree); }
+      if (rv) { envoi = ctx.createGain(); envoi.gain.value = rv.wet * (0.6 + loin) * (occ ? 1.5 : 1) * (routeJeu ? 0.6 : 1); sortie.connect(envoi); envoi.connect(rv.entree); }
     }
 
     activeVoices.set(choix.profile, (activeVoices.get(choix.profile) || 0) + 1);
+    voixTotales++;
     source.onended = () => {
+      voixTotales = Math.max(0, voixTotales - 1);
       activeVoices.set(choix.profile, Math.max(0, (activeVoices.get(choix.profile) || 1) - 1));
       setTimeout(() => { try { source.disconnect(); filtre.disconnect(); g.disconnect(); pan?.disconnect(); envoi?.disconnect(); } catch (_) {} }, 2500);
     };
     try { source.start(t0, offset, duration * rate + 0.02); } catch (_) {
+      voixTotales = Math.max(0, voixTotales - 1);
       activeVoices.set(choix.profile, Math.max(0, (activeVoices.get(choix.profile) || 1) - 1));
       return false;
     }
+    finDeRafale(choix, pos, unit, retard);
+    return true;
+  }
+
+  // tir récent (pour le calibre des douilles)
+  function noterTir(choix, pos, unit, L) {
+    if (!Number.isFinite(pos?.x)) return;
+    derniersTirs.push({ x: pos.x, z: pos.z, p: choix.profile, t: performance.now() });
+    if (derniersTirs.length > 40) derniersTirs.shift();
+  }
+  // FIN DE RAFALE : au bout de 4 tirs ou plus, quand l'arme se tait, l'écho traîne
+  function finDeRafale(choix, pos, unit, retard) {
+    if (!R.finRafale || !RAFALE.has(choix.profile) || !unit || typeof unit !== "object" || !Number.isFinite(pos?.x)) return;
+    let f = rafales.get(unit); if (!f) rafales.set(unit, f = { n: 0, h: 0 });
+    f.n++; clearTimeout(f.h);
+    const p = { x: pos.x, z: pos.z };
+    f.h = setTimeout(() => {
+      const n = f.n; f.n = 0;
+      if (n < 4 || disposed) return;
+      const b = lointains.get(choix.files)?.length ? lointains.get(choix.files) : lointains.get("rifle");
+      const v = voie(p, { far: (PROFILES[choix.profile]?.reach || 1.1) * 1.4, groupe: choix.profile, dur: 2.5, vol: Math.min(1, 0.4 + n * 0.04), wet: 1.4 });
+      if (v && b?.length) FX.queueRafale(v.n, v.t, FX.choisir(b), { lieu: v.L?.space === "street" ? "street" : lieu(v.L) === "indoor" ? "building" : "open" });
+    }, 170);
+  }
+
+  // LANCE-GRENADES et MORTIERS
+  function lancer(choix, pos) {
+    if (!vueTactique()) return false;
+    const v = voie(pos, { far: choix.mortier ? 1.6 : 1.2, groupe: "lanceur", dur: choix.mortier ? 2.5 : 1, wet: 0.8 });
+    if (!v) return true;
+    if (choix.mortier) FX.mortier(v.n, v.t); else FX.lanceGrenades(v.n, v.t);
     return true;
   }
 
@@ -595,10 +779,11 @@ export default async function setup() {
       try { sound.reloadOf = reloadOf; patches.set({ r: sound }, { original: rOrig, wrapper: reloadOf, nom: "reloadOf", sound }); } catch (_) {}
     }
 
-    // explosions lointaines : on voit l'éclair avant d'entendre le bruit
+    // explosions : vrais enregistrements ; sinon, son du jeu retardé avec la distance
     if (typeof sound.boom === "function" && !sound.boom.__tirs) {
       const boomOrig = sound.boom;
       const boom = function (pos, puissance, ...rest) {
+        try { if (Number.isFinite(pos?.x) && exploser(pos, puissance ?? 1, (puissance ?? 1) >= 1.4)) { if (!R.remplacer) boomOrig.call(this, pos, puissance, ...rest); return; } } catch (err) { console.warn("[tirs réalistes] explosion", err); }
         const L = R.actif && R.explosions && R.retard ? ecouteur(globalThis.__game) : null;
         const d = L && Number.isFinite(pos?.x) ? Math.hypot(pos.x - L.x, pos.z - L.z) : 0;
         if (d > 30) { const self = this, p = { x: pos.x, y: pos.y, z: pos.z }; setTimeout(() => { if (!disposed) try { boomOrig.call(self, p, puissance, ...rest); } catch (_) {} }, (d / VITESSE_SON) * 1000); return; }
@@ -609,7 +794,51 @@ export default async function setup() {
     }
   }
 
-  function patchGame() { wrapSound(globalThis.__game?.sound); }
+  // remplace une méthode du moteur de son du jeu ; fn renvoie undefined pour laisser le jeu jouer son propre son
+  function remplacer(sound, nom, fn) {
+    const orig = sound?.[nom];
+    if (typeof orig !== "function" || orig.__tirs) return;
+    const w = function (...a) {
+      if (disposed || !R.actif) return orig.apply(this, a);
+      let r; try { r = fn.apply(this, a); } catch (err) { console.warn("[tirs réalistes] " + nom, err); r = undefined; }
+      if (r === undefined) return orig.apply(this, a);
+      if (!R.remplacer && nom !== "incoming" && nom !== "mortarIncoming") orig.apply(this, a);
+      return r;
+    };
+    w.__tirs = true;
+    try { sound[nom] = w; patches.set({ [nom]: sound }, { original: orig, wrapper: w, nom, sound }); } catch (_) {}
+  }
+  function nouveauxEffets(sound) {
+    if (!sound) return;
+    remplacer(sound, "artyImpact", (pos, n = 1.3) => (Number.isFinite(pos?.x) && exploser(pos, n, true)) ? true : undefined);
+    remplacer(sound, "incoming", (pos) => (Number.isFinite(pos?.x) && siffler(pos, "obus")) ? true : undefined);
+    remplacer(sound, "mortarIncoming", (pos) => (Number.isFinite(pos?.x) && siffler(pos, "mortier")) ? true : undefined);
+    remplacer(sound, "impact", (type, x, z, o) => {
+      if (!R.impacts || type === "water" || !NB.terre || !vueTactique()) return undefined;
+      const v = voie({ x, z }, { far: 0.8, groupe: "impact", dur: 1.2, vol: o?.vol ?? 1, wet: 0.6 });
+      if (v) FX.impact(v.n, v.t, NB, { type });
+      return true;
+    });
+    remplacer(sound, "brass", (x, z) => {
+      if (!R.douilles || !vueTactique()) return undefined;
+      const L = ecouteur(globalThis.__game);
+      const now = performance.now();
+      let p = null; for (let i = derniersTirs.length - 1; i >= 0; i--) { const d = derniersTirs[i]; if (now - d.t > 1500) break; if (Math.hypot(d.x - x, d.z - z) < 3) { p = d.p; break; } }
+      const lourd = p === "machine" || p === "vehicleMg" || p === "sniper" || p === "autocannon";
+      const sol = L?.space === "building" || L?.space === "ship" ? "metal" : L?.space === "street" || L?.space === "cave" ? "beton" : "terre";
+      const v = voie({ x, z }, { far: 0.45, groupe: "douille", dur: 1, retardOk: false, wet: 0.3 });
+      if (v) FX.douille(v.n, v.t + 0.25 + Math.random() * 0.1, { sol, calibre: lourd ? "lourd" : "leger" });
+      return true;
+    });
+    remplacer(sound, "gib", (x, z) => {
+      if (!R.gore || !NB.gore || !vueTactique()) return undefined;
+      const v = voie({ x, z }, { far: 0.9, groupe: "impact", dur: 1.5, vol: 1, wet: 0.5 });
+      if (v) FX.gore(v.n, v.t, NB);
+      return true;
+    });
+  }
+
+  function patchGame() { const s0 = globalThis.__game?.sound; wrapSound(s0); nouveauxEffets(s0); }
 
   // ============ MENU DE RÉGLAGES (F4) ============
   const panneau = document.createElement("div");
@@ -630,6 +859,18 @@ export default async function setup() {
       ${inter("culasse", "Culasse du sniper / pompe du fusil à pompe (vrais enregistrements)")}
       ${inter("rechargements", "Rechargements enregistrés propres à chaque arme")}
       ${inter("explosions", "Explosions lointaines retardées")}
+      <div style="border-top:1px solid #3a3a30;margin:8px 0 4px;color:#e4b21e">Nouveautés 0.6</div>
+      ${inter("explosionsReelles", "Explosions enregistrées (grenades, obus, roquettes) + débris")}
+      ${inter("lanceurs", "Lance-grenades et mortiers")}
+      ${inter("sifflements", "Sifflement des obus qui arrivent")}
+      ${inter("douilles", "Douilles selon le sol et le calibre")}
+      ${inter("impacts", "Impacts de balles selon la matière + ricochets")}
+      ${inter("gore", "Sons de démembrement (gore)")}
+      ${inter("assourdissement", "Assourdissement après une explosion proche", "Tout s'étouffe, l'oreille siffle quelques secondes")}
+      ${inter("occlusion", "Sons étouffés derrière les bâtiments")}
+      ${inter("finRafale", "Écho de fin de rafale")}
+      ${inter("variete", "Moins de répétition")}
+      ${inter("limiteVoix", "Limiter les sons simultanés (grosses batailles)")}
       <div style="border-top:1px solid #3a3a30;margin:8px 0"></div>
       ${curseur("_volume", "Volume général", R.volume)}
       ${Object.entries(NOMS).map(([k, n]) => curseur(k, n, R.groupes[k] ?? 1)).join("")}
@@ -661,7 +902,8 @@ export default async function setup() {
 
   function publishDebug() {
     globalThis.__tirsRealistes = {
-      version: VERSION, reglages: R, moteurJeu: !!MOTEUR.jouer, ecouteJeu: !!MOTEUR.ecoute,
+      version: VERSION, reglages: R, moteurJeu: !!MOTEUR.jouer, ecouteJeu: !!MOTEUR.ecoute, melangeJeu: routeJeu, batiments: !!MOTEUR.batiments,
+      nouveaux: Object.keys(NB), voix: () => voixTotales,
       loadedGroups: Array.from(loaded), lointains: Array.from(lointains.keys()), mecas: Array.from(mecas.keys()), missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
       classify: (key, unit) => classify(key, unit),
     };
@@ -688,6 +930,7 @@ export default async function setup() {
       try { if (sound[nom] === patch.wrapper) sound[nom] = patch.original; } catch (_) {}
     }
     if (globalThis.__tirsRealistes) delete globalThis.__tirsRealistes;
+    try { const f = MOTEUR.mix?.muffle?.frequency; if (f) { f.cancelScheduledValues(0); f.value = 20000; } } catch (_) {}
     try { if (output && output !== outputCtx?.destination) output.disconnect(); } catch (_) {}
     if (ownContext && ownContext.state !== "closed") ownContext.close().catch(() => {});
   };

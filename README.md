@@ -9,9 +9,25 @@ Ce mod remplace les sons de tir des soldats et des véhicules par des échantill
 - Mitrailleuses, mitrailleuses de véhicules et autocanons
 - Canons de char, obusiers automoteurs, canons antiaériens et lance-roquettes
 
-Les armes à énergie, lance-flammes, lance-grenades, mortiers et armes de corps à corps gardent le son du jeu.
+Les armes à énergie, lance-flammes et armes de corps à corps gardent le son du jeu.
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
+
+## Nouveautés 0.6.0
+
+- **Explosions enregistrées** (grenades, obus, roquettes, mines) : vrais enregistrements CC0, version proche et version lointaine (grondement grave qui roule, en retard sur l'éclair), plus un souffle grave. Les explosions proches font retomber des débris (graviers, éclats, poussière).
+- **Lance-grenades et mortiers** : « poc » sourd du tube de 40 mm ; départ grave du mortier avec le tube qui résonne.
+- **Obus qui arrivent** : sifflement qui descend, avec le souffle de l'air, coupé net à l'impact (artillerie et mortier).
+- **Douilles** : le laiton tinte et rebondit, différent selon le sol (plancher métal à bord ou en intérieur, béton en ville, terre en terrain dégagé) et le calibre (plus grave pour les mitrailleuses lourdes et les fusils de précision).
+- **Impacts de balles selon la matière** : métal, béton, bois, terre, chair, verre (« Impact Sounds » de Kenney, CC0), avec des ricochets qui sifflent sur le métal et parfois le béton.
+- **Assourdissement** : après une explosion toute proche, tout le mélange du jeu s'étouffe et l'oreille siffle quelques secondes, puis le son revient.
+- **Occlusion** : un tir ou une explosion caché derrière un bâtiment s'entend plus sourd, avec plus d'écho.
+- **Fin de rafale** : quand une arme automatique s'arrête après 4 tirs ou plus, l'écho traîne au lieu de couper net.
+- **Moins de répétition** : jamais deux fois de suite le même enregistrement, légère variation de volume.
+- **Limite de sons simultanés** (40) : pendant les grosses batailles, les sons les plus faibles sont sautés pour éviter la saturation.
+- **Démembrement** (mod Zombies) : bruit humide quand un membre est arraché.
+- Les sons du mod passent maintenant par le canal « effets » du jeu : ils suivent ses réglages de volume, la pause et la sourdine.
+- Menu **F4** : une case par nouveauté, et des curseurs de volume pour les lance-grenades/mortiers, explosions, impacts et douilles.
 
 ## Nouveautés 0.5.0
 
@@ -35,7 +51,7 @@ Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pa
 - **Explosions lointaines retardées** (grenades, obus, roquettes).
 - **Menu de réglages : touche F4** — activer/couper le mod, remplacer ou mélanger avec les sons du jeu, chaque effet ci-dessus, volume général et volume par type d'arme. Les réglages sont gardés par le navigateur.
 
-Les douilles, les rechargements, les explosions, le lance-flammes et le mortier utilisent les enregistrements du jeu.
+Le lance-flammes, les armes à énergie et les impacts dans l'eau utilisent les sons du jeu.
 
 ## Fichiers son obligatoires
 
