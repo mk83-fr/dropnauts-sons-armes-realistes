@@ -239,7 +239,110 @@ export function creerEffets(ctx) {
     return e;
   }
 
-  return { explosion, debris, lanceGrenades, mortier, sifflement, douille, ricochet, impact, gore, queueRafale, acouphene, choisir, echantillon };
+
+  // ===================== 0.7 =====================
+  // petit objet métallique qui tinte (modes d'une pièce de métal)
+  const tinte = (dest, t, f0, { v = 0.1, dur = 0.15, modes = [1, 1.52, 2.43] } = {}) => {
+    let e = t;
+    for (let m = 0; m < modes.length; m++) if (f0 * modes[m] < ctx.sampleRate * 0.45) e = Math.max(e, ton(dest, t, { f0: f0 * modes[m], dur: dur * (1 - m * 0.2), v: v / (m + 1), a: 0.0006 }));
+    return e;
+  };
+
+  // GRENADE À MAIN : goupille arrachée, cuillère qui saute (au lanceur)
+  function degoupiller(dest, t, { v = 1 } = {}) {
+    let e = souffle(dest, t, { dur: 0.08, type: "bandpass", f: 3500, q: 2, v: 0.12 * v });            // frottement de la goupille
+    e = Math.max(e, tinte(dest, t + 0.06, alea(4800, 5600), { v: 0.12 * v, dur: 0.18 }));               // anneau
+    const tc = t + alea(0.25, 0.4);
+    e = Math.max(e, souffle(dest, tc, { dur: 0.01, type: "highpass", f: 2500, v: 0.4 * v }));            // la cuillère se libère
+    e = Math.max(e, tinte(dest, tc + 0.002, alea(3000, 3600), { v: 0.14 * v, dur: 0.12 }));
+    e = Math.max(e, tinte(dest, tc + alea(0.25, 0.4), alea(2800, 3400), { v: 0.05 * v, dur: 0.08 }));   // la cuillère retombe
+    e = Math.max(e, souffle(dest, tc + 0.05, { dur: 0.2, type: "bandpass", f: 700, f2: 1500, q: 1, v: 0.12 * v, a: 0.05 })); // lancer
+    return e;
+  }
+  // GRENADE qui rebondit et roule (à l'arrivée)
+  function rebondGrenade(dest, t, { sol = "terre", v = 1 } = {}) {
+    let e = t, ti = t, force = 1;
+    for (let i = 0; i < 3; i++) {
+      e = Math.max(e, ton(dest, ti, { f0: 160, f1: 80, dur: 0.06, v: 0.4 * v * force }));                 // choc sourd
+      if (sol !== "terre") e = Math.max(e, tinte(dest, ti, alea(1000, 1300), { v: 0.15 * v * force, dur: sol === "metal" ? 0.25 : 0.1, modes: [1, 2.7, 4.1] }));
+      else e = Math.max(e, souffle(dest, ti, { dur: 0.05, type: "lowpass", f: 900, v: 0.25 * v * force }));
+      ti += alea(0.18, 0.3) * force; force *= 0.5;
+    }
+    e = Math.max(e, souffle(dest, ti, { dur: alea(0.3, 0.6), type: "bandpass", f: sol === "terre" ? 500 : 1400, q: 1.5, v: 0.08 * v, a: 0.03 }));  // roule
+    return e;
+  }
+
+  // CLIC À VIDE : le percuteur tombe dans le vide
+  function clicVide(dest, t, { v = 1, fois = 2 } = {}) {
+    let e = t;
+    for (let i = 0; i < fois; i++) {
+      const ti = t + i * alea(0.22, 0.35);
+      e = Math.max(e, souffle(dest, ti, { dur: 0.006, type: "highpass", f: 2500, v: 0.5 * v, a: 0.0005 }));
+      e = Math.max(e, ton(dest, ti, { f0: alea(1700, 2100), dur: 0.025, v: 0.15 * v, a: 0.0005 }));
+    }
+    return e;
+  }
+  // ENRAYAGE : clic, puis on tape et on réarme (avec le vrai bruit d'armement si disponible)
+  function enrayage(dest, t, { v = 1, armement = null } = {}) {
+    let e = clicVide(dest, t, { v, fois: 1 });
+    e = Math.max(e, ton(dest, t + 0.35, { f0: 220, f1: 140, dur: 0.05, v: 0.3 * v }));                    // tape sur le chargeur
+    e = Math.max(e, souffle(dest, t + 0.35, { dur: 0.03, type: "bandpass", f: 1200, q: 2, v: 0.25 * v }));
+    if (armement) e = Math.max(e, echantillon(dest, t + 0.6, armement, { v: 0.9 * v }));
+    else { for (const d of [0.6, 0.78]) e = Math.max(e, souffle(dest, t + d, { dur: 0.04, type: "bandpass", f: alea(1500, 2500), q: 3, v: 0.4 * v })); }
+    return e;
+  }
+
+  // TIR SILENCIEUX : « pfft », bruit de la culasse plus fort que le coup
+  function tirSilencieux(dest, t, { calibre = "pistolet", v = 1 } = {}) {
+    v *= 0.5;
+    const k = calibre === "fusil" ? 1.4 : 1;
+    let e = souffle(dest, t, { dur: 0.07 * k, type: "bandpass", f: alea(1100, 1500) / k, q: 0.8, v: 0.55 * v });
+    e = Math.max(e, souffle(dest, t, { dur: 0.02, type: "lowpass", f: 500, v: 0.5 * v }));
+    e = Math.max(e, ton(dest, t, { f0: 130 / k, f1: 70, dur: 0.06, v: 0.35 * v }));
+    e = Math.max(e, souffle(dest, t + 0.012, { dur: 0.008, type: "highpass", f: 3500, v: 0.45 * v }));     // culasse qui recule
+    e = Math.max(e, tinte(dest, t + 0.02, alea(1100, 1400), { v: 0.06 * v, dur: 0.05 }));
+    e = Math.max(e, souffle(dest, t + 0.045, { dur: 0.008, type: "highpass", f: 3000, v: 0.3 * v }));     // et revient
+    return e;
+  }
+
+  // CLAQUEMENT SUPERSONIQUE d'une balle qui passe (onde en N)
+  let onde = null;
+  function crack(dest, t, { v = 1 } = {}) {
+    if (!onde) {
+      const n = Math.floor(ctx.sampleRate * 0.004); onde = ctx.createBuffer(1, n, ctx.sampleRate); const d = onde.getChannelData(0);
+      for (let i = 0; i < n; i++) { const x = i / n; d[i] = x < 0.04 ? x / 0.04 : x < 0.96 ? 1 - 2 * (x - 0.04) / 0.92 : -1 + (x - 0.96) / 0.04; }
+    }
+    const s = ctx.createBufferSource(); s.buffer = onde; s.playbackRate.value = alea(0.8, 1.2);
+    const g = gain(0.9 * v, dest); s.connect(g); s.start(t); fin([s, g], t + 0.05);
+    let e = souffle(dest, t, { dur: 0.03, type: "bandpass", f: alea(2200, 3200), q: 1, v: 0.5 * v, a: 0.0003 });
+    e = Math.max(e, souffle(dest, t + 0.004, { dur: 0.25, type: "highpass", f: 1800, v: 0.04 * v, a: 0.01 }));   // écho du claquement
+    return e;
+  }
+
+  // IMPACTS SUR LES SOLDATS : casque (tintement) ou gilet pare-balles (choc sourd + céramique)
+  function casque(dest, t, { v = 1 } = {}) {
+    let e = souffle(dest, t, { dur: 0.012, type: "highpass", f: 3000, v: 0.5 * v });
+    e = Math.max(e, tinte(dest, t, alea(1900, 2400), { v: 0.3 * v, dur: 0.3, modes: [1, 1.6, 2.65, 3.9] }));
+    if (Math.random() < 0.5) e = Math.max(e, ricochet(dest, t + 0.01, { v: 0.6 * v }));
+    return e;
+  }
+  function gilet(dest, t, { v = 1 } = {}) {
+    let e = ton(dest, t, { f0: 150, f1: 60, dur: 0.1, v: 0.6 * v });
+    e = Math.max(e, souffle(dest, t, { dur: 0.05, type: "lowpass", f: 700, v: 0.5 * v }));
+    e = Math.max(e, souffle(dest, t + 0.002, { dur: 0.035, type: "bandpass", f: alea(2200, 3000), q: 1.5, v: 0.3 * v }));   // plaque céramique
+    return e;
+  }
+
+  // TOURELLE FIXE : mécanique d'alimentation (bande de cartouches) qui claque à chaque coup
+  function tourelleMeca(dest, t, { v = 1 } = {}) {
+    let e = souffle(dest, t + 0.01, { dur: 0.012, type: "bandpass", f: alea(1300, 1600), q: 5, v: 0.25 * v });
+    e = Math.max(e, souffle(dest, t + 0.045, { dur: 0.012, type: "bandpass", f: alea(2100, 2500), q: 5, v: 0.18 * v }));
+    e = Math.max(e, ton(dest, t, { f0: 95, f1: 55, dur: 0.12, v: 0.35 * v }));                             // affût qui encaisse
+    return e;
+  }
+
+  return { degoupiller, rebondGrenade, clicVide, enrayage, tirSilencieux, crack, casque, gilet, tourelleMeca,
+    explosion, debris, lanceGrenades, mortier, sifflement, douille, ricochet, impact, gore, queueRafale, acouphene, choisir, echantillon };
 }
 
 // Fichiers des nouveaux sons (chemins relatifs au mod)

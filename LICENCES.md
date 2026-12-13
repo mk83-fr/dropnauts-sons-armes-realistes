@@ -48,4 +48,4 @@ Les fichiers `sons/impacts/*.mp3` viennent de « Impact Sounds » de Kenney (www
 
 ## Sons synthétisés
 
-Sifflements d'obus, douilles, ricochets, lance-grenades, mortier, acouphène et débris sont synthétisés par le mod (`effets.js`) : aucun fichier.
+Sifflements d'obus, douilles, ricochets, lance-grenades, mortier, acouphène, débris, grenades à main, clic à vide, enrayage, silencieux, claquement supersonique, casque et gilet, tourelles (`effets.js`), ainsi que lance-flammes, armes à énergie, roquettes en vol et moteurs de véhicules (`generer.js`), sont synthétisés par le mod : aucun fichier.

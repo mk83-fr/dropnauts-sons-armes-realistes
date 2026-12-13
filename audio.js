@@ -2,8 +2,9 @@
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.6.0";
-import { creerEffets, FICHIERS } from "./effets.js?v=0.6.0";
+const VERSION = "0.7.0";
+import { creerEffets, FICHIERS } from "./effets.js?v=0.7.0";
+import { fabriquer } from "./generer.js?v=0.7.0";
 
 // Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
 // Coups proches : pack CC0 d'origine + « The Free Firearm Sound Library » (vraies armes enregistrées, CC0).
@@ -162,7 +163,19 @@ const NOMS = {
   sniper: "Fusils de précision", machine: "Mitrailleuses", vehicleMg: "Mitrailleuses de véhicule",
   autocannon: "Autocanons / antiaérien", cannon: "Canons de char / obusiers", rocket: "Roquettes / missiles",
   lanceur: "Lance-grenades / mortiers", explosion: "Explosions", impact: "Impacts et ricochets", douille: "Douilles",
+  grenade: "Grenades à main", moteur: "Moteurs de véhicules",
 };
+const ENERGIE = new Set(["pulseRifle", "plasma", "railgun", "ddBeam", "arcThrower", "flamer"]);
+const RUDIMENTAIRES = /bandit|scrap|slaver|reaver|raider/i;   // vieilles armes : elles s'enrayent parfois
+// sons du jeu remplacés par nos sons fabriqués : nom du son du jeu → [recette, réglage]
+const CLIPS = {
+  wpn_flameLoop: ["flammeBoucle", "flammes"], wpn_flamer: ["flammeTir", "flammes"],
+  wpn_plasma: ["plasmaTir", "energie"], wpn_pulseRifle: ["pulseTir", "energie"], wpn_railgun: ["railTir", "energie"],
+  wpn_railCharge: ["railCharge", "energie"], wpn_arcThrower: ["arcTir", "energie"], wpn_arcLoop: ["arcBoucle", "energie"],
+  wpn_ddBeam: ["rayonTir", "energie"], wpn_plasmaHum: ["plasmaBoucle", "energie"], wpn_rocketFlight: ["roquetteBoucle", "roquettesVol"],
+};
+// moteurs : fichier du jeu → recette (une boucle par famille ; le jeu choisit la famille selon le véhicule)
+const MOTEURS = { truck_engine: "moteurCamion", apc_engine: "moteurApc", tank_engine: "moteurChar", bike_engine: "moteurMoto", walker_servo: "servoMarcheur" };
 const MAX_VOIX = 40;          // sons du mod joués en même temps, au-delà les plus faibles sont sautés
 const RAFALE = new Set(["machine", "vehicleMg", "smg", "rifle"]);
 
@@ -171,6 +184,8 @@ const REGLAGES_DEFAUT = {
   echo: true, claquements: true, retard: true, culasse: true, rechargements: true, explosions: true,
   explosionsReelles: true, lanceurs: true, sifflements: true, douilles: true, impacts: true, gore: true,
   assourdissement: true, occlusion: true, finRafale: true, variete: true, limiteVoix: true,
+  flammes: true, energie: true, grenades: true, clicVide: true, silencieux: true, crackLointain: true, roquettesVol: true,
+  protections: true, terrain: true, meteo: true, casque3D: false, moteurs: true, tourelles: true,
   groupes: Object.fromEntries(Object.keys(NOMS).map((k) => [k, 1])),
 };
 const CLE_REGLAGES = "tirs-realistes.reglages";
@@ -194,8 +209,11 @@ export default async function setup() {
   const sifflements = [];        // obus en approche (coupés à l'impact)
   const derniersTirs = [];       // pour le calibre des douilles
   const rafales = new WeakMap(); // fin de rafale par unité
+  let GEN = null;                // sons fabriqués au chargement
+  const originaux = new Map();   // sons du jeu remplacés (pour les rendre si on décoche)
+  const boucles = new Map();     // roquettes et boules de plasma en vol (avec effet Doppler)
   // fonctions du moteur audio du jeu (trouvées par leur forme dans le module du jeu)
-  const MOTEUR = { jouer: null, ecoute: null, mix: null, batiments: null };
+  const MOTEUR = { jouer: null, ecoute: null, mix: null, batiments: null, banque: null };
 
   function lireReglages() {
     try {
@@ -219,6 +237,7 @@ export default async function setup() {
         }
         else if (v && typeof v === "object" && !MOTEUR.ecoute && "range" in v && "yaw" in v && "space" in v && "x" in v && "z" in v) MOTEUR.ecoute = v;
         if (v && typeof v === "object" && !MOTEUR.mix && "muffle" in v && "out" in v && "bus" in v && v.muffle?.frequency) MOTEUR.mix = v;
+        if (v && typeof v === "object" && !MOTEUR.banque && v.clips instanceof Map && "voices" in v && "ctx" in v) MOTEUR.banque = v;
       }
       relierSortie();
       const ug = urls.find((n) => /\/assets\/garrison-occupy-[^/?#]+\.js$/.test(n));
@@ -279,6 +298,10 @@ export default async function setup() {
       indoor: { duree: 0.7, dec: 3.5, prem: [[0.008, 0.6], [0.017, 0.45], [0.026, 0.3]], wet: 0.35, lp: 5000 },
       urban: { duree: 1.6, dec: 3, prem: [[0.045, 0.5], [0.08, 0.35], [0.13, 0.25], [0.21, 0.15]], wet: 0.28, lp: 4200 },
       open: { duree: 2.4, dec: 4.5, prem: [[0.09, 0.25], [0.35, 0.12]], wet: 0.16, lp: 2600 },
+      cave: { duree: 3.2, dec: 2.2, prem: [[0.023, 0.55], [0.041, 0.45], [0.067, 0.4], [0.093, 0.3]], wet: 0.45, lp: 2200 },
+      foret: { duree: 1.1, dec: 5, prem: [[0.03, 0.15], [0.05, 0.12], [0.08, 0.1]], wet: 0.14, lp: 1800 },
+      montagne: { duree: 3.6, dec: 3.5, prem: [[0.35, 0.5], [0.72, 0.35], [1.15, 0.22], [1.7, 0.12]], wet: 0.3, lp: 2000 },
+      neige: { duree: 0.9, dec: 6, prem: [[0.12, 0.08]], wet: 0.06, lp: 1500 },
     };
     try {
       for (const [k, d] of Object.entries(defs)) {
@@ -372,6 +395,7 @@ export default async function setup() {
       }))).filter(Boolean);
       if (l.length) NB[cle] = l;
     }));
+    try { GEN = await fabriquer(ctx.sampleRate); appliquerClips(); } catch (err) { console.warn("[tirs réalistes] synthèse", err); }
     if (!loaded.size) console.warn("[tirs réalistes] Aucun fichier son trouvé dans sons/ : les sons du jeu sont conservés.");
     publishDebug();
   }
@@ -444,7 +468,49 @@ export default async function setup() {
     OCC.cache.set(cle, { v, t: performance.now() });
     return v;
   }
-  const lieu = (L) => L?.space === "building" || L?.space === "ship" || L?.space === "cave" ? "indoor" : L?.space === "street" ? "urban" : "open";
+  // ÉCHO SELON LE TERRAIN : grotte, forêt, montagne/canyon, neige, en plus d'intérieur/ville/dégagé
+  const TERRAIN = { v: "open", t: -1e9 };
+  const lieu = (L) => {
+    if (L?.space === "cave") return R.terrain ? "cave" : "indoor";
+    if (L?.space === "building" || L?.space === "ship") return "indoor";
+    if (L?.space === "street") return "urban";
+    if (!R.terrain) return "open";
+    const now = performance.now();
+    if (now - TERRAIN.t > 1000) {
+      TERRAIN.t = now; const g = globalThis.__game;
+      const mots = [g?.site?.sub, g?.site?.biome, g?.site?.type, g?.planet?.biome, g?.planet?.sub, g?.planet?.kind].filter(Boolean).join(" ").toLowerCase();
+      TERRAIN.v = (g?.atmos?.snow > 0.35 || /frozen|snow|ice|tundra|arctic|glacier/.test(mots)) ? "neige"
+        : /canyon|crevasse|mountain|cliff|ravine|highland|gorge|mesa/.test(mots) ? "montagne"
+        : /forest|jungle|wood|temperate|swamp|grass|bloom|marsh/.test(mots) ? "foret" : "open";
+    }
+    return TERRAIN.v;
+  };
+  // MÉTÉO : pluie, neige et tempête étouffent et couvrent les sons lointains
+  function meteo(k) {
+    if (!R.meteo || !(k > 0.15)) return { lp: 1, v: 1 };
+    const a = globalThis.__game?.atmos; if (!a) return { lp: 1, v: 1 };
+    const pluie = +a.wet || 0, neige = +a.snow || 0, tempete = +a.stormCut || 0;
+    return { lp: Math.max(0.35, 1 - (0.4 * pluie + 0.5 * neige + 0.3 * tempete) * k), v: Math.max(0.4, 1 - (0.25 * pluie + 0.3 * neige + 0.35 * tempete) * k) };
+  }
+  // SON 3D AU CASQUE : devant, derrière et côtés (HRTF) ; sinon gauche/droite classique
+  function placer(ctx, L, x, z) {
+    const ok = L && Number.isFinite(x) && Number.isFinite(z);
+    if (R.casque3D && ok && ctx.createPanner) {
+      const p = ctx.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "linear"; p.rolloffFactor = 0; p.refDistance = 1; p.maxDistance = 10000;
+      let fx = 0, fz = 1;
+      const cam = globalThis.__game?.pr?.camera;
+      if (cam?.getWorldDirection) { const d = cam.getWorldDirection(new cam.position.constructor()); const l = Math.hypot(d.x, d.z); if (l > 1e-3) { fx = d.x / l; fz = d.z / l; } }
+      else { fx = Math.sin(L.yaw || 0); fz = Math.cos(L.yaw || 0); }
+      const dx = x - L.x, dz = z - L.z, avant = dx * fx + dz * fz, droite = dx * -fz + dz * fx;
+      const n = Math.hypot(avant, droite) || 1, r = Math.min(1, n / 8);
+      p.positionX.value = droite / n * r * 2; p.positionY.value = 0; p.positionZ.value = -avant / n * r * 2;
+      return p;
+    }
+    const pan = ctx.createStereoPanner?.(); if (!pan) return null;
+    const cx = Math.cos(L?.yaw || 0), cz = -Math.sin(L?.yaw || 0);
+    pan.pan.value = ok ? Math.max(-0.85, Math.min(0.85, ((x - L.x) * cx + (z - L.z) * cz) / config.panRangeMeters)) : 0;
+    return pan;
+  }
 
   // voie spatiale d'un nouvel effet : volume selon la distance, côté, lieu, retard du son, occlusion.
   // far : portée relative (comme le jeu) · groupe : curseur de volume · prio : jamais sauté par la limite de voix
@@ -457,14 +523,15 @@ export default async function setup() {
     const k = ok ? Math.min(1, distance / (L.range * far)) : 0;
     const att = ok ? attenuation(L, x, z, far) : 1;
     const occ = ok && occlus(L, x, z);
-    const v = vol * att * (occ ? 0.55 : 1) * config.masterVolume * R.volume * (R.groupes[groupe] ?? 1) * volumeJeu();
+    const mt = meteo(k);
+    const v = vol * att * mt.v * (occ ? 0.55 : 1) * config.masterVolume * R.volume * (R.groupes[groupe] ?? 1) * volumeJeu();
     if (v < 0.008) return null;
     if (R.limiteVoix && !prio && voixTotales >= MAX_VOIX && v < 0.3) return null;
-    const g = ctx.createGain(), lp = ctx.createBiquadFilter(), pan = ctx.createStereoPanner?.();
-    g.gain.value = v; lp.type = "lowpass"; lp.frequency.value = occ ? 1000 : 16000 * (1 - k * 0.82) + 900; lp.Q.value = 0.5;
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(), pan = ok ? placer(ctx, L, x, z) : null;
+    g.gain.value = v; lp.type = "lowpass"; lp.frequency.value = (occ ? 1000 : 16000 * (1 - k * 0.82) + 900) * mt.lp; lp.Q.value = 0.5;
     g.connect(lp);
     let sortie = lp;
-    if (pan && ok) { const cx = Math.cos(L.yaw || 0), cz = -Math.sin(L.yaw || 0); pan.pan.value = Math.max(-0.85, Math.min(0.85, ((x - L.x) * cx + (z - L.z) * cz) / config.panRangeMeters)); lp.connect(pan); sortie = pan; }
+    if (pan) { lp.connect(pan); sortie = pan; }
     sortie.connect(output);
     let envoi = null;
     if (R.echo && reverbs) { const rv = reverbs[lieu(L)]; if (rv) { envoi = ctx.createGain(); envoi.gain.value = rv.wet * wet * (0.6 + k) * (occ ? 1.5 : 1) * (routeJeu ? 0.6 : 1); sortie.connect(envoi); envoi.connect(rv.entree); } }
@@ -568,7 +635,8 @@ export default async function setup() {
     const source = ctx.createBufferSource();
     const g = ctx.createGain();
     const filtre = ctx.createBiquadFilter();
-    const pan = ctx.createStereoPanner?.();
+    const pan = placer(ctx, L, x, z);
+    const mt = meteo(loin);
     const rate = choix.rate * (1 + (Math.random() * 2 - 1) * profile.pitch);
     const debuts = buffer._debuts;
     const offset = debuts?.length ? debuts[Math.floor(Math.random() * debuts.length)] : 0;
@@ -578,26 +646,22 @@ export default async function setup() {
     source.buffer = buffer;
     source.playbackRate.value = rate;
     filtre.type = "lowpass";
-    filtre.frequency.value = occ ? 1100 : 16000 * (1 - loin * 0.82) + 900;
+    filtre.frequency.value = (occ ? 1100 : 16000 * (1 - loin * 0.82) + 900) * mt.lp;
     filtre.Q.value = 0.5;
     const fondu = Math.min(0.08, duration * 0.3);
-    const vol = volume * (occ ? 0.55 : 1) * (R.variete ? Math.pow(10, (Math.random() * 2.4 - 1.2) / 20) : 1);
+    const vol = volume * mt.v * (occ ? 0.55 : 1) * (R.variete ? Math.pow(10, (Math.random() * 2.4 - 1.2) / 20) : 1);
     g.gain.setValueAtTime(vol, t0);
     g.gain.setValueAtTime(vol, t0 + Math.max(0, duration - fondu));
     g.gain.linearRampToValueAtTime(0.0001, t0 + duration);
     source.connect(filtre);
     filtre.connect(g);
     const sortie = pan || g;
-    if (pan) {
-      const cx = Math.cos(L?.yaw || 0), cz = -Math.sin(L?.yaw || 0);
-      pan.pan.value = ok ? Math.max(-0.85, Math.min(0.85, ((x - L.x) * cx + (z - L.z) * cz) / config.panRangeMeters)) : 0;
-      g.connect(pan);
-    }
+    if (pan) g.connect(pan);
     sortie.connect(output);
     // réverbération du lieu (plus présente pour les tirs lointains)
     let envoi = null;
     if (R.echo && reverbs) {
-      const rv = reverbs[L?.space === "building" || L?.space === "ship" || L?.space === "cave" ? "indoor" : L?.space === "street" ? "urban" : "open"];
+      const rv = reverbs[lieu(L)];
       if (rv) { envoi = ctx.createGain(); envoi.gain.value = rv.wet * (0.6 + loin) * (occ ? 1.5 : 1) * (routeJeu ? 0.6 : 1); sortie.connect(envoi); envoi.connect(rv.entree); }
     }
 
@@ -679,6 +743,19 @@ export default async function setup() {
     if (c <= 0) return;
     const d = Math.min(1, c), px = pos.x + dx * d, pz = pos.z + dz * d;
     const along = Math.sqrt(l2) * d, ecart = Math.hypot(L.x - px, L.z - pz);
+    // CRACK-BOUM : la balle passe à moins de 14 m de la caméra → claquement supersonique d'abord, détonation ensuite
+    if (R.crackLointain && FX && ecart < 14 && along > JEU.crack.minFrom) {
+      const ctx = getContext();
+      if (ctx && ctx.state === "running" && output) {
+        const g = ctx.createGain(), pn = placer(ctx, L, px, pz);
+        g.gain.value = Math.pow(1 - ecart / 14, 1.5) * config.masterVolume * R.volume * volumeJeu() * (choix.profile === "sniper" ? 0.9 : 0.6);
+        if (pn) { g.connect(pn); pn.connect(output); } else g.connect(output);
+        const e = FX.crack(g, ctx.currentTime + along / JEU.crack.speed, { v: 1 });
+        setTimeout(() => { try { g.disconnect(); pn?.disconnect(); } catch (_) {} }, (e - ctx.currentTime + 1) * 1000);
+        if (ecart < 1.5) try { sound.whizz?.(px, pz); } catch (_) {}
+        return;
+      }
+    }
     if (ecart < JEU.crack.r && along > JEU.crack.minFrom) {
       try { sound.crack(px, pz, along / JEU.crack.speed); } catch (_) {}
       if (ecart < 1.5) try { sound.whizz?.(px, pz); } catch (_) {}
@@ -735,8 +812,25 @@ export default async function setup() {
     if (!seq || !seq.every(([n]) => mecas.has(n))) return false;
     if (!vueTactique()) return true;
     const p = { x: pos.x, z: pos.z };
-    for (const [nom, d] of seq) jouerMeca(nom, p, d, 1);
+    const dec = clicOuEnrayage(unit, p);
+    for (const [nom, d] of seq) jouerMeca(nom, p, d + dec, 1);
     return true;
+  }
+  // CLIC À VIDE avant de recharger ; les vieilles armes des pillards s'enrayent parfois. Renvoie le décalage du rechargement.
+  function clicOuEnrayage(unit, p) {
+    if (!R.clicVide || !FX) return 0;
+    const fruste = unit?.side === "hostile" && RUDIMENTAIRES.test(String(unit?.faction || "") + " " + String(unit?.roster || ""));
+    if (fruste && Math.random() < 0.25) {
+      const v = voie(p, { far: 0.55, groupe: "douille", dur: 2, retardOk: false, wet: 0.3 });
+      if (v) FX.enrayage(v.n, v.t, { armement: mecas.get(Math.random() < 0.5 ? "armement-ak" : "armement-ar") });
+      return 1.4;
+    }
+    if (Math.random() < 0.55) {
+      const v = voie(p, { far: 0.45, groupe: "douille", dur: 1, retardOk: false, wet: 0.3 });
+      if (v) FX.clicVide(v.n, v.t, { fois: Math.random() < 0.5 ? 1 : 2 });
+      return 0.45;
+    }
+    return 0;
   }
 
   function rechargement(sound, choix, unit, pos) {
@@ -755,10 +849,24 @@ export default async function setup() {
     const wrapper = function (weaponKey, pos, unit, hx, hz, ...rest) {
       const natif = () => original.call(this, weaponKey, pos, unit, hx, hz, ...rest);
       if (disposed || !R.actif) return natif();
-      const choix = classify(weaponKey, unit);
+      if (ENERGIE.has(unit?.weaponKey) && (weaponKey === "launcher" || weaponKey === unit.weaponKey)) return natif();   // flamme et énergie : sons du jeu remplacés à la source
+      let choix = classify(weaponKey, unit);
       if (!choix || !vueTactique()) return natif();
+      // SILENCIEUX : les éclaireurs (recon) de ton camp tirent avec un silencieux
+      if (R.silencieux && unit && unit.role === "recon" && unit.side !== "hostile" && FX && ["pistol", "smg", "rifle", "sniper"].includes(choix.profile)) {
+        const v = voie(pos, { far: 0.5, groupe: choix.profile, dur: 0.6, wet: 0.3 });
+        if (v) FX.tirSilencieux(v.n, v.t, { calibre: choix.profile === "pistol" ? "pistolet" : "fusil" });
+        try { this.onShot?.(weaponKey, pos); } catch (_) {}
+        if (choix.profile !== "pistol" && choix.profile !== "smg") claquement(this, choix, pos, unit, hx, hz);   // la balle reste supersonique
+        rechargement(this, choix, unit, pos);
+        return true;
+      }
+      // TOURELLES FIXES de la base : plus lourdes, avec la mécanique d'alimentation
+      const tourelle = !unit && R.tourelles && estTourelle(pos);
+      if (tourelle) choix = { ...choix, rate: choix.rate * 0.9 };
       if (!R.remplacer) { natif(); play(choix, globalThis.__game, pos, unit); return true; }
       const handled = play(choix, globalThis.__game, pos, unit);
+      if (handled && tourelle && FX) { const v = voie(pos, { far: 0.7, groupe: choix.profile, dur: 0.5, wet: 0.4 }); if (v) FX.tourelleMeca(v.n, v.t); }
       if (!handled) return natif();
       try { this.onShot?.(weaponKey, pos); } catch (_) {}
       claquement(this, choix, pos, unit, hx, hz);
@@ -830,6 +938,14 @@ export default async function setup() {
       if (v) FX.douille(v.n, v.t + 0.25 + Math.random() * 0.1, { sol, calibre: lourd ? "lourd" : "leger" });
       return true;
     });
+    remplacer(sound, "rocketFlight", (proj, cle = "rocket", on = true) => enVol(proj, "r:" + cle, on, "roquetteBoucle", "rocket"));
+    remplacer(sound, "plasmaHum", (on, proj, cle = "plasma") => R.energie ? enVol(proj, "p:" + cle, on, "plasmaBoucle", "rifle") : undefined);
+    remplacer(sound, "armourPing", (x, z, v = 0.6, pitch = 1) => {
+      if (!R.protections || !FX || !vueTactique()) return undefined;
+      const w = voie({ x, z }, { far: 0.7, groupe: "impact", dur: 1, vol: Math.min(1.3, v * 1.4), wet: 0.4 });
+      if (w) (pitch > 1.05 || Math.random() < 0.4 ? FX.casque : FX.gilet)(w.n, w.t);
+      return "synth";
+    });
     remplacer(sound, "gib", (x, z) => {
       if (!R.gore || !NB.gore || !vueTactique()) return undefined;
       const v = voie({ x, z }, { far: 0.9, groupe: "impact", dur: 1.5, vol: 1, wet: 0.5 });
@@ -838,7 +954,109 @@ export default async function setup() {
     });
   }
 
-  function patchGame() { const s0 = globalThis.__game?.sound; wrapSound(s0); nouveauxEffets(s0); }
+  // TOURELLE FIXE : une structure de défense armée se trouve à l'endroit du tir
+  const cacheTour = new Map();
+  function estTourelle(pos) {
+    if (!Number.isFinite(pos?.x)) return false;
+    const cle = Math.round(pos.x) + ":" + Math.round(pos.z), c = cacheTour.get(cle);
+    if (c !== undefined) return c;
+    let v = false;
+    for (const st of globalThis.__game?.fob?.structures || []) {
+      if (!st || st.wrecked || Math.hypot((st.x ?? st.pos?.x) - pos.x, (st.z ?? st.pos?.z) - pos.z) > 3) continue;
+      if (st.def?.defGun || /turret|tower|nest|gun|bunker|emplacement|tourelle/i.test(String(st.kind || ""))) { v = true; break; }
+    }
+    if (cacheTour.size > 300) cacheTour.clear();
+    cacheTour.set(cle, v); return v;
+  }
+
+  // ROQUETTES ET PLASMA EN VOL : notre boucle suit le projectile, avec effet Doppler
+  function enVol(proj, cle, on, recette, groupe) {
+    if (!R.actif || !R.roquettesVol || !GEN?.[recette] || !FX) return undefined;
+    const ctx = getContext(); if (!ctx || !output) return undefined;
+    let b = boucles.get(cle);
+    if (!on) { if (b) arreterBoucle(cle, b); return true; }
+    const L = ecouteur(globalThis.__game);
+    const x = proj?.x ?? proj?.pos?.x, z = proj?.z ?? proj?.pos?.z;
+    if (!L || !Number.isFinite(x)) return true;
+    const d = Math.hypot(x - L.x, z - L.z), now = ctx.currentTime;
+    if (!b) {
+      const src = ctx.createBufferSource(); src.buffer = GEN[recette][0]; src.loop = true;
+      const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = "lowpass"; g.gain.value = 0;
+      src.connect(lp); lp.connect(g);
+      const pn = placer(ctx, L, x, z); if (pn) { g.connect(pn); pn.connect(output); } else g.connect(output);
+      src.start(now, Math.random() * src.buffer.duration);
+      b = { src, g, lp, pn, d, t: now, vu: performance.now(), rate: 1 }; boucles.set(cle, b); voixTotales++;
+    }
+    const dt = Math.max(0.016, now - b.t), vr = (d - b.d) / dt;                       // vitesse d'approche (m/s)
+    const cible = Math.max(0.7, Math.min(1.45, VITESSE_SON / Math.max(120, VITESSE_SON + vr)));
+    b.rate += (cible - b.rate) * 0.35; b.d = d; b.t = now; b.vu = performance.now();
+    b.src.playbackRate.setTargetAtTime(b.rate, now, 0.03);
+    const att = attenuation(L, x, z, 1.4);
+    b.g.gain.setTargetAtTime(0.7 * att * config.masterVolume * R.volume * (R.groupes[groupe] ?? 1) * volumeJeu(), now, 0.04);
+    b.lp.frequency.setTargetAtTime(16000 * (1 - Math.min(1, d / (L.range * 1.4)) * 0.8) + 600, now, 0.05);
+    if (b.pn?.pan) { const cx = Math.cos(L.yaw || 0), cz = -Math.sin(L.yaw || 0); b.pn.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, ((x - L.x) * cx + (z - L.z) * cz) / config.panRangeMeters)), now, 0.04); }
+    return true;
+  }
+  function arreterBoucle(cle, b) {
+    boucles.delete(cle); voixTotales = Math.max(0, voixTotales - 1);
+    const ctx = getContext(), now = ctx?.currentTime || 0;
+    try { b.g.gain.cancelScheduledValues(now); b.g.gain.setTargetAtTime(0, now, 0.06); b.src.stop(now + 0.4); } catch (_) {}
+    setTimeout(() => { try { b.src.disconnect(); b.g.disconnect(); b.lp.disconnect(); b.pn?.disconnect(); } catch (_) {} }, 700);
+  }
+  // une boucle qui n'est plus mise à jour (projectile disparu) s'arrête seule
+  setInterval(() => { const now = performance.now(); for (const [k, b] of boucles) if (now - b.vu > 400) arreterBoucle(k, b); }, 250);
+
+  // SONS DU JEU REMPLACÉS À LA SOURCE : lance-flammes, armes à énergie, roquettes, moteurs
+  function appliquerClips() {
+    if (!GEN) return;
+    const banque = MOTEUR.banque?.clips;
+    if (banque && MOTEUR.banque.ctx === outputCtx) for (const [nom, [recette, reglage]] of Object.entries(CLIPS)) {
+      const actuel = banque.get(nom) || [];
+      const ok = R.actif && R[reglage] && GEN[recette];
+      if (ok) {
+        const autres = actuel.filter((b) => !b._tirs); if (autres.length) originaux.set(nom, autres);
+        if (actuel.length !== GEN[recette].length || actuel.some((b) => !b._tirs)) banque.set(nom, GEN[recette].slice());
+      } else if (actuel.some((b) => b._tirs)) banque.set(nom, originaux.get(nom) || []);
+    }
+    const tampons = MOTEUR.mix?.buffers;
+    if (tampons instanceof Map && MOTEUR.mix.ctx === outputCtx) for (const [fichier, recette] of Object.entries(MOTEURS)) {
+      const chemin = [...tampons.keys()].find((k) => k.endsWith("/" + fichier + ".mp3")) || "./assets/sfx/craft/" + fichier + ".mp3";
+      const actuel = tampons.get(chemin);
+      const ok = R.actif && R.moteurs && GEN[recette];
+      if (ok) {
+        if (actuel && !actuel._tirs && !(actuel instanceof Promise)) originaux.set(chemin, actuel);
+        if (!actuel?._tirs) { const b = GEN[recette][0]; b._trim = [0, b.duration]; tampons.set(chemin, b); }
+      } else if (actuel?._tirs) { if (originaux.has(chemin)) tampons.set(chemin, originaux.get(chemin)); else tampons.delete(chemin); }
+    }
+  }
+
+  // GRENADES À MAIN : goupille et cuillère au lancer, rebonds à l'arrivée
+  function patchGrenades(g) {
+    if (!g || typeof g.throwGrenade !== "function" || g.throwGrenade.__tirs) return;
+    const orig = g.throwGrenade;
+    const w = function (unit, pos, opts, ...rest) {
+      const r = orig.call(this, unit, pos, opts, ...rest);
+      try {
+        if (!disposed && R.actif && R.grenades && FX && unit?.pos && vueTactique()) {
+          const a = voie(unit.pos, { far: 0.5, groupe: "grenade", dur: 1.2, retardOk: false, wet: 0.3 });
+          if (a) FX.degoupiller(a.n, a.t);
+          const d = Number.isFinite(pos?.x) ? Math.hypot(pos.x - unit.pos.x, pos.z - unit.pos.z) : 10;
+          const vol = 0.55 + d / 14, p = pos ? { x: pos.x, z: pos.z } : null;
+          if (p) setTimeout(() => {
+            if (disposed) return;
+            const L = ecouteur(globalThis.__game);
+            const sol = L?.space === "building" || L?.space === "ship" ? "metal" : L?.space === "street" || L?.space === "cave" ? "beton" : "terre";
+            const b = voie(p, { far: 0.6, groupe: "grenade", dur: 1.5, wet: 0.4 }); if (b) FX.rebondGrenade(b.n, b.t, { sol });
+          }, (0.35 + vol) * 1000);
+        }
+      } catch (err) { console.warn("[tirs réalistes] grenade", err); }
+      return r;
+    };
+    w.__tirs = true;
+    try { g.throwGrenade = w; patches.set({ g }, { original: orig, wrapper: w, nom: "throwGrenade", sound: g }); } catch (_) {}
+  }
+
+  function patchGame() { const g0 = globalThis.__game, s0 = g0?.sound; wrapSound(s0); nouveauxEffets(s0); patchGrenades(g0); appliquerClips(); }
 
   // ============ MENU DE RÉGLAGES (F4) ============
   const panneau = document.createElement("div");
@@ -871,6 +1089,20 @@ export default async function setup() {
       ${inter("finRafale", "Écho de fin de rafale")}
       ${inter("variete", "Moins de répétition")}
       ${inter("limiteVoix", "Limiter les sons simultanés (grosses batailles)")}
+      <div style="border-top:1px solid #3a3a30;margin:8px 0 4px;color:#e4b21e">Nouveautés 0.7</div>
+      ${inter("flammes", "Lance-flammes (rugissement, allumage)")}
+      ${inter("energie", "Armes à énergie (plasma, pulse, rail, arc, rayon)")}
+      ${inter("grenades", "Grenades : goupille, cuillère, rebonds")}
+      ${inter("clicVide", "Clic à vide et enrayages (armes des pillards)")}
+      ${inter("silencieux", "Silencieux pour tes éclaireurs (recon)")}
+      ${inter("crackLointain", "Crack-boum : claquement de la balle avant la détonation")}
+      ${inter("roquettesVol", "Roquettes et plasma en vol (effet Doppler)")}
+      ${inter("protections", "Balles sur casque et gilet pare-balles")}
+      ${inter("terrain", "Écho selon le terrain (grotte, forêt, montagne, neige)")}
+      ${inter("meteo", "Pluie, neige et tempête étouffent les sons lointains")}
+      ${inter("casque3D", "Son 3D au casque (devant/derrière)", "À activer seulement avec un casque")}
+      ${inter("moteurs", "Moteurs de véhicules (diesel, chenilles, servos)")}
+      ${inter("tourelles", "Tourelles fixes de la base")}
       <div style="border-top:1px solid #3a3a30;margin:8px 0"></div>
       ${curseur("_volume", "Volume général", R.volume)}
       ${Object.entries(NOMS).map(([k, n]) => curseur(k, n, R.groupes[k] ?? 1)).join("")}
@@ -903,7 +1135,7 @@ export default async function setup() {
   function publishDebug() {
     globalThis.__tirsRealistes = {
       version: VERSION, reglages: R, moteurJeu: !!MOTEUR.jouer, ecouteJeu: !!MOTEUR.ecoute, melangeJeu: routeJeu, batiments: !!MOTEUR.batiments,
-      nouveaux: Object.keys(NB), voix: () => voixTotales,
+      nouveaux: Object.keys(NB), voix: () => voixTotales, fabriques: () => Object.keys(GEN || {}), terrain: () => lieu(ecouteur(globalThis.__game)),
       loadedGroups: Array.from(loaded), lointains: Array.from(lointains.keys()), mecas: Array.from(mecas.keys()), missingGroups: Object.keys(SOURCES).filter((g) => !loaded.has(g)),
       classify: (key, unit) => classify(key, unit),
     };
@@ -931,6 +1163,7 @@ export default async function setup() {
     }
     if (globalThis.__tirsRealistes) delete globalThis.__tirsRealistes;
     try { const f = MOTEUR.mix?.muffle?.frequency; if (f) { f.cancelScheduledValues(0); f.value = 20000; } } catch (_) {}
+    try { R.actif = false; appliquerClips(); for (const [k, b] of boucles) arreterBoucle(k, b); } catch (_) {}
     try { if (output && output !== outputCtx?.destination) output.disconnect(); } catch (_) {}
     if (ownContext && ownContext.state !== "closed") ownContext.close().catch(() => {});
   };

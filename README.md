@@ -9,9 +9,26 @@ Ce mod remplace les sons de tir des soldats et des véhicules par des échantill
 - Mitrailleuses, mitrailleuses de véhicules et autocanons
 - Canons de char, obusiers automoteurs, canons antiaériens et lance-roquettes
 
-Les armes à énergie, lance-flammes et armes de corps à corps gardent le son du jeu.
+Les armes de corps à corps gardent le son du jeu.
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
+
+## Nouveautés 0.7.0
+
+- **Lance-flammes** : allumage, « fwoomp » et rugissement de la flamme qui crépite (remplace les sons du jeu).
+- **Armes à énergie** : plasma, fusil à impulsions, canon rail (charge et tir), lance-arcs, rayon : sons synthétisés propres à chaque arme.
+- **Grenades à main** : goupille arrachée, cuillère qui saute, puis la grenade qui rebondit et roule (terre, béton ou métal) avant d'exploser.
+- **Clic à vide** avant certains rechargements ; les vieilles armes des pillards **s'enrayent** parfois (clic, tape sur le chargeur, réarmement).
+- **Silencieux** : tes éclaireurs (rôle recon) tirent avec un silencieux. C'est seulement le son : le jeu ne change pas.
+- **Crack-boum** : quand une balle passe à moins de 14 m de la caméra, on entend d'abord son claquement supersonique, puis la détonation, en retard selon la distance.
+- **Roquettes et boules de plasma en vol** : le son suit le projectile, avec effet Doppler (il monte en approchant, descend en s'éloignant).
+- **Balles sur casque et gilet pare-balles** : tintement du casque (parfois un ricochet) ou choc sourd sur la plaque.
+- **Écho selon le terrain** : grotte, forêt, montagne et canyon (longs échos), neige (très feutré), en plus d'intérieur, ville et terrain dégagé.
+- **Météo** : pluie, neige et tempête étouffent et couvrent les sons lointains.
+- **Son 3D au casque** (désactivé par défaut, case dans F4) : on entend si un tir vient de devant ou de derrière. À n'activer qu'avec un casque.
+- **Moteurs de véhicules** : camion/buggy, transport blindé, char (chenilles qui claquent et grincent), moto, marcheur (vérins et pas lourds). Une boucle par famille de véhicule du jeu : les Mk1, Mk2 et Mk3 d'Arsenal Blindé partagent celle de leur famille.
+- **Tourelles fixes de la base** : son plus lourd, avec la bande de cartouches qui claque.
+- Menu **F4** : une case par nouveauté, curseurs « Grenades à main » et « Moteurs de véhicules ».
 
 ## Nouveautés 0.6.0
 
@@ -51,7 +68,7 @@ Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pa
 - **Explosions lointaines retardées** (grenades, obus, roquettes).
 - **Menu de réglages : touche F4** — activer/couper le mod, remplacer ou mélanger avec les sons du jeu, chaque effet ci-dessus, volume général et volume par type d'arme. Les réglages sont gardés par le navigateur.
 
-Le lance-flammes, les armes à énergie et les impacts dans l'eau utilisent les sons du jeu.
+Les impacts dans l'eau utilisent les sons du jeu.
 
 ## Fichiers son obligatoires
 
