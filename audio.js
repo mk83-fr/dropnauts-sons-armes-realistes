@@ -2,9 +2,10 @@
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.7.1";
-import { creerEffets, FICHIERS } from "./effets.js?v=0.7.1";
-import { fabriquer, moteursReels, FICHIERS_MOTEURS } from "./generer.js?v=0.7.1";
+const VERSION = "0.8.0";
+import { inscrireMenuSons } from "./menu-sons.js?v=0.8.0";
+import { creerEffets, FICHIERS } from "./effets.js?v=0.8.0";
+import { fabriquer, moteursReels, FICHIERS_MOTEURS } from "./generer.js?v=0.8.0";
 
 // Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
 // Coups proches : pack CC0 d'origine + « The Free Firearm Sound Library » (vraies armes enregistrées, CC0).
@@ -1068,16 +1069,12 @@ export default async function setup() {
 
   function patchGame() { const g0 = globalThis.__game, s0 = g0?.sound; wrapSound(s0); nouveauxEffets(s0); patchGrenades(g0); appliquerClips(); }
 
-  // ============ MENU DE RÉGLAGES (F4) ============
-  const panneau = document.createElement("div");
-  panneau.id = "tirs-realistes-menu";
-  panneau.style.cssText = "position:fixed;top:70px;right:20px;width:330px;max-height:80vh;overflow:auto;z-index:100000;display:none;background:rgba(14,17,20,.96);border:1px solid #c9a227;color:#e6e2cf;font:13px 'Barlow Condensed','Arial Narrow',sans-serif;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5)";
-  document.body.appendChild(panneau);
+  // ============ MENU DE RÉGLAGES (F4, commun avec « Sons d'environnement réalistes ») ============
   const inter = (cle, label, aide) => `<label style="display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer" title="${aide || ""}"><input type="checkbox" data-r="${cle}" ${R[cle] ? "checked" : ""}> ${label}</label>`;
   const curseur = (cle, label, val) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><span>${label}</span><b data-v="${cle}">${Math.round(val * 100)} %</b></div><input type="range" min="0" max="150" step="5" value="${Math.round(val * 100)}" data-g="${cle}" style="width:100%"></div>`;
-  function dessinerMenu() {
+  function dessinerSection(el, toutRedessiner) {
     const charges = loaded.size + "/" + Object.keys(SOURCES).length;
-    panneau.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:16px;letter-spacing:1px;color:#e4b21e">SONS D'ARMES RÉALISTES</b><span style="opacity:.6">v${VERSION} · F4</span></div>
+    el.innerHTML = `
       <div style="opacity:.65;margin-bottom:6px">Échantillons chargés : ${charges}${MOTEUR.jouer ? "" : " · moteur du jeu introuvable (écho et culasse désactivés)"}</div>
       ${inter("actif", "Mod activé")}
       ${inter("remplacer", "Remplacer les sons du jeu", "Décoché : les échantillons s'ajoutent aux sons du jeu")}
@@ -1117,30 +1114,21 @@ export default async function setup() {
       ${curseur("_volume", "Volume général", R.volume)}
       ${Object.entries(NOMS).map(([k, n]) => curseur(k, n, R.groupes[k] ?? 1)).join("")}
       <button data-reset style="margin-top:8px;width:100%;background:#2a2a22;color:#e6e2cf;border:1px solid #5a5440;padding:5px;cursor:pointer">Réglages par défaut</button>`;
+    el.addEventListener("change", (ev) => { const t = ev.target; if (t.dataset.r) { R[t.dataset.r] = t.checked; sauver(); } });
+    el.addEventListener("input", (ev) => {
+      const t = ev.target, k = t.dataset.g; if (!k) return;
+      const v = Number(t.value) / 100;
+      if (k === "_volume") R.volume = v; else R.groupes[k] = v;
+      const b = el.querySelector(`[data-v="${k}"]`); if (b) b.textContent = Math.round(v * 100) + " %";
+      sauver();
+    });
+    el.addEventListener("click", (ev) => {
+      if (!ev.target.closest("[data-reset]")) return;
+      Object.assign(R, JSON.parse(JSON.stringify(REGLAGES_DEFAUT)));
+      sauver(); toutRedessiner();
+    });
   }
-  panneau.addEventListener("change", (ev) => {
-    const t = ev.target;
-    if (t.dataset.r) { R[t.dataset.r] = t.checked; sauver(); }
-  });
-  panneau.addEventListener("input", (ev) => {
-    const t = ev.target, k = t.dataset.g; if (!k) return;
-    const v = Number(t.value) / 100;
-    if (k === "_volume") R.volume = v; else R.groupes[k] = v;
-    const b = panneau.querySelector(`[data-v="${k}"]`); if (b) b.textContent = Math.round(v * 100) + " %";
-    sauver();
-  });
-  panneau.addEventListener("click", (ev) => {
-    if (!ev.target.closest("[data-reset]")) return;
-    Object.assign(R, JSON.parse(JSON.stringify(REGLAGES_DEFAUT)));
-    sauver(); dessinerMenu();
-  });
-  for (const t of ["keydown", "keyup", "keypress", "wheel", "pointerdown", "mousedown"]) panneau.addEventListener(t, (e) => e.stopPropagation());
-  const touche = (e) => {
-    if (e.key !== "F4" || e.repeat) return;
-    e.preventDefault(); e.stopPropagation();
-    if (panneau.style.display === "none") { dessinerMenu(); panneau.style.display = "block"; } else panneau.style.display = "none";
-  };
-  window.addEventListener("keydown", touche, true);
+  const retirerMenu = inscrireMenuSons({ id: "armes", version: VERSION, dessiner: dessinerSection });
 
   function publishDebug() {
     globalThis.__tirsRealistes = {
@@ -1165,8 +1153,7 @@ export default async function setup() {
     clearInterval(interval);
     window.removeEventListener("pointerdown", debloquerAudio, true);
     window.removeEventListener("keydown", debloquerAudio, true);
-    window.removeEventListener("keydown", touche, true);
-    panneau.remove();
+    retirerMenu();
     for (const [cle, patch] of patches) {
       const sound = patch.sound || cle, nom = patch.nom || "shot";
       try { if (sound[nom] === patch.wrapper) sound[nom] = patch.original; } catch (_) {}

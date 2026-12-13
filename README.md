@@ -13,6 +13,10 @@ Les armes de corps à corps gardent le son du jeu.
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
 
+## Nouveautés 0.8.0
+
+- **Menu F4 commun** avec le mod « Sons d'environnement réalistes » : une seule touche pour régler les deux. Si l'un des deux mods n'est pas installé, sa partie du menu est grisée avec le lien pour l'ajouter. Clique sur le titre d'une partie pour la replier.
+
 ## Nouveautés 0.7.1
 
 - **Vrais moteurs** : les moteurs de véhicules sont maintenant de vrais enregistrements (moteur lourd de Nayckron d'après qubodup, moteur de qubodup, moto de dklon), réglés pour chaque famille : camion/buggy, transport blindé, char (avec claquements de chenilles), moto. Le marcheur garde ses servos fabriqués.
