@@ -2,9 +2,9 @@
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.7.0";
-import { creerEffets, FICHIERS } from "./effets.js?v=0.7.0";
-import { fabriquer } from "./generer.js?v=0.7.0";
+const VERSION = "0.7.1";
+import { creerEffets, FICHIERS } from "./effets.js?v=0.7.1";
+import { fabriquer, moteursReels, FICHIERS_MOTEURS } from "./generer.js?v=0.7.1";
 
 // Fichiers audio par catégorie. Un fichier absent est simplement ignoré.
 // Coups proches : pack CC0 d'origine + « The Free Firearm Sound Library » (vraies armes enregistrées, CC0).
@@ -396,6 +396,16 @@ export default async function setup() {
       if (l.length) NB[cle] = l;
     }));
     try { GEN = await fabriquer(ctx.sampleRate); appliquerClips(); } catch (err) { console.warn("[tirs réalistes] synthèse", err); }
+    // MOTEURS : vrais enregistrements (Nayckron, qubodup, dklon) à la place des moteurs fabriqués
+    try {
+      const BM = {};
+      await Promise.all(Object.entries(FICHIERS_MOTEURS).map(async ([k, path]) => { try { const r = await fetch(new URL(path, import.meta.url)); if (r.ok) BM[k] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (_) {} }));
+      const reels = await moteursReels(ctx.sampleRate, BM, GEN);
+      if (GEN) for (const [k, v] of Object.entries(reels)) GEN[k] = v;
+      const tampons = MOTEUR.mix?.buffers;
+      if (tampons instanceof Map) for (const f of Object.keys(MOTEURS)) { const c = [...tampons.keys()].find((k) => k.endsWith("/" + f + ".mp3")); if (c && tampons.get(c)?._tirs) tampons.delete(c); }   // forcer la mise à jour
+      appliquerClips();
+    } catch (err) { console.warn("[tirs réalistes] moteurs", err); }
     if (!loaded.size) console.warn("[tirs réalistes] Aucun fichier son trouvé dans sons/ : les sons du jeu sont conservés.");
     publishDebug();
   }

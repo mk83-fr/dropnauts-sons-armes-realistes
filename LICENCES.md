@@ -49,3 +49,12 @@ Les fichiers `sons/impacts/*.mp3` viennent de « Impact Sounds » de Kenney (www
 ## Sons synthétisés
 
 Sifflements d'obus, douilles, ricochets, lance-grenades, mortier, acouphène, débris, grenades à main, clic à vide, enrayage, silencieux, claquement supersonique, casque et gilet, tourelles (`effets.js`), ainsi que lance-flammes, armes à énergie, roquettes en vol et moteurs de véhicules (`generer.js`), sont synthétisés par le mod : aucun fichier.
+
+
+## Moteurs de véhicules (sons/moteurs)
+
+Boucles découpées et réencodées ; le mod les rééchantillonne pour chaque famille de véhicule.
+
+- `moteur-lourd.mp3` : « Engine-loop heavy vehicle/tank » par **Nayckron**, d'après « Car Engine Loop » de **qubodup** — CC-BY 3.0 — https://opengameart.org/content/engine-loop-heavy-vehicletank
+- `moteur-leger.mp3` : « Car Engine Loop 96kHz, 4s » par **qubodup** — CC-BY 3.0 — https://opengameart.org/content/car-engine-loop-96khz-4s
+- `moto.mp3` : extrait de « Engines - Startup, Idle & Rev » par **dklon** — CC-BY-SA 3.0 (ce fichier dérivé est donc lui aussi sous CC-BY-SA 3.0) — https://opengameart.org/content/engines-startup-idle-rev

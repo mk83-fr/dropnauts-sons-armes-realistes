@@ -200,3 +200,27 @@ export async function fabriquer(sr, noms = Object.keys(RECETTES)) {
   }
   return out;
 }
+
+// Moteurs réels rééchantillonnés au chargement (une boucle par famille de véhicule du jeu)
+export async function moteursReels(sr, B, GEN) {
+  const OC = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  const rendre = async (calques, duree) => {
+    const n = Math.floor(duree * sr), oc = new OC(2, n, sr);
+    for (const { buf, rate = 1, v = 1, hp = 0 } of calques) {
+      if (!buf) continue;
+      const s = oc.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate;
+      const g = oc.createGain(); g.gain.value = v; let n2 = s;
+      if (hp) { const f = oc.createBiquadFilter(); f.type = "highpass"; f.frequency.value = hp; s.connect(f); n2 = f; }
+      n2.connect(g); g.connect(oc.destination); s.start(0);
+    }
+    const b = await oc.startRendering(); b._tirs = true; b._g = 1; b._trim = [0, b.duration]; return b;
+  };
+  const out = {};
+  const L = B.moteurLourd, V = B.moteurLeger, M = B.moto;
+  if (V) out.moteurCamion = [await rendre([{ buf: V, rate: 0.72 }], V.duration / 0.72)];
+  if (L) out.moteurApc = [await rendre([{ buf: L, rate: 1.12 }], L.duration / 1.12)];
+  if (L) out.moteurChar = [await rendre([{ buf: L, v: 1 }, { buf: GEN?.moteurChar?.[0], v: 0.35, hp: 1200 }], L.duration)];
+  if (M) out.moteurMoto = [await rendre([{ buf: M }], M.duration)];
+  return out;
+}
+export const FICHIERS_MOTEURS = { moteurLourd: "./sons/moteurs/moteur-lourd.mp3", moteurLeger: "./sons/moteurs/moteur-leger.mp3", moto: "./sons/moteurs/moto.mp3" };
