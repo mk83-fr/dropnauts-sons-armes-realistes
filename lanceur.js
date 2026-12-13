@@ -1,7 +1,5 @@
-// Version du mod : changer ce numéro force le navigateur à recharger audio.js.
-const VERSION = "0.5.0";
-
 export default async function setup(api) {
-  const mod = await import(new URL("./audio.js?v=" + VERSION, import.meta.url).href);
+  const base = import.meta.url.replace(/[^/]*$/, "");
+  const mod = await import(base + "audio.js?v=" + Date.now());
   return mod.default(api);
 }

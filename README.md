@@ -1,64 +1,20 @@
 # Sons d'armes réalistes
 
-Ce mod remplace les sons de tir des soldats et des véhicules par des échantillons audio, avec un volume et un panoramique calculés depuis la caméra, comme les sons du jeu. Le volume suit les réglages Son du jeu (volume général, effets, sourdine).
+Ce mod remplace les sons de tir des soldats et des véhicules par des échantillons audio, avec variations de volume et de panoramique selon la position à l’écran.
 
 ## Sons pris en charge
 
 - Pistolets et armes de poing
 - Fusils, fusils de précision et fusils à pompe
 - Mitrailleuses, mitrailleuses de véhicules et autocanons
-- Canons de char, obusiers automoteurs, canons antiaériens et lance-roquettes
-
-Les armes à énergie, lance-flammes, lance-grenades, mortiers et armes de corps à corps gardent le son du jeu.
+- Canons de char et lance-roquettes
 
 Les tirs non reconnus gardent le son du jeu. Si un fichier audio ne se charge pas ou si le navigateur n’a pas encore autorisé l’audio, le son natif sert de secours.
 
-## Nouveautés 0.5.0
-
-- **Vrais rechargements propres à chaque arme** (« Snake's Authentic Gun Sounds », F8 Studios) : chargeur de fusil type AR, chargeur d'AK (fusils lourds et mitrailleuses), chargeur de .308 (tireurs), chargeur à verrou + culasse (anti-matériel), pistolets, pistolets-mitrailleurs, cartouches une à une puis pompe (fusils à pompe), fusil à un coup / revolver. Ils remplacent le son de rechargement générique du jeu.
-- **Vraie culasse** après chaque tir de fusil de précision (Mosin pour l'anti-matériel, .308 pour les tireurs) et **vraie pompe** après chaque tir de fusil à pompe.
-- Nouveaux coups de feu réels : 5.56, 7.62x39, 7.62x54R, .22LR.
-- Menu F4 : nouvelle case « Rechargements enregistrés propres à chaque arme ».
-
-## Nouveautés 0.4.0
-
-- **Vraies armes enregistrées** (« The Free Firearm Sound Library », CC0) : 40 nouveaux coups de feu proches — pistolets (Walther PPQ, 1911, Bersa), revolver (S&W 642), pistolets-mitrailleurs (PPSh, Carl Gustav), fusils (AR-15, AK-47, SKS), fusils de précision (Tikka, Mosin Nagant, Springfield 1917, Savage 10), fusils à pompe (Nova, Charles Daly, Model 12, Mossberg).
-- **Vrais sons de loin** : les mêmes armes enregistrées à moyenne distance ; plus un tir est loin, plus on entend cet enregistrement à la place du coup sec.
-- Les pistolets-mitrailleurs et les revolvers ont maintenant leurs propres sons.
-
-## Nouveautés 0.3.0
-
-- **Écho et réverbération selon le lieu** : le mod garde les couches du moteur audio du jeu (écho lointain qui roule, claquement sur les façades) et ajoute une réverbération selon l'endroit où se trouve la caméra (intérieur, rue, terrain dégagé). Un tir lointain s'entend comme un « pop » sourd suivi d'un écho.
-- **Son en retard avec la distance** : le son voyage à 343 m/s ; un tir ou une explosion à 300 m s'entend environ une seconde après l'éclair.
-- **Claquement des balles** qui passent près de la caméra (fusils, snipers, mitrailleuses), avec sifflement quand elles frôlent.
-- **Mécanique** : culasse manœuvrée après chaque tir de fusil de précision, pompe du fusil à pompe (bruits mécaniques du jeu).
-- **Explosions lointaines retardées** (grenades, obus, roquettes).
-- **Menu de réglages : touche F4** — activer/couper le mod, remplacer ou mélanger avec les sons du jeu, chaque effet ci-dessus, volume général et volume par type d'arme. Les réglages sont gardés par le navigateur.
-
-Les douilles, les rechargements, les explosions, le lance-flammes et le mortier utilisent les enregistrements du jeu.
-
-## Fichiers son obligatoires
-
-Le dossier `sons/` doit contenir ces fichiers (noms exacts) :
-
-| Fichier | Utilisé pour |
-|---|---|
-| `pistol-1.wav`, `pistol-2.wav` | pistolets, revolvers |
-| `rifle-1.wav`, `rifle-2.wav`, `rifle-3.wav` | fusils d'assaut, pistolets-mitrailleurs |
-| `shotgun-1.wav`, `shotgun-2.wav` | fusils à pompe |
-| `sniper-1.wav`, `sniper-2.wav` | fusils de précision, anti-matériel |
-| `machinegun-heavy.wav` | mitrailleuses d'infanterie |
-| `machinegun-vehicle.wav` | mitrailleuses de véhicules (rafale : un coup est pris au hasard à chaque tir) |
-| `autocannon.mp3` | autocanons, canons antiaériens |
-| `tank-cannon-near.mp3` | canons de char, obusiers |
-| `rocket-launch.mp3` | roquettes et missiles |
-
-Un fichier manquant n'empêche pas le mod de fonctionner : cette catégorie garde le son du jeu.
-
 ## Installation
 
-1. Active GitHub Pages sur le dépôt (Settings › Pages › Deploy from a branch › `main` / `root`).
-2. Ajoute l’adresse `https://mk83-fr.github.io/dropnauts-sons-armes-realistes/mod.json` dans le gestionnaire de mods du jeu.
+1. Héberge le dossier complet du mod sur un dépôt compatible avec le gestionnaire de mods Dropnauts.
+2. Ajoute l’adresse de `mod.json` au jeu.
 3. Autorise le code des mods dans Dropnauts et recharge la partie.
 4. Le navigateur déverrouille l’audio au premier clic ou à la première touche.
 
@@ -76,7 +32,7 @@ Dans `config.json` :
 - `panRangeMeters` règle la largeur du panoramique gauche/droite.
 - `maxVoicesPerGroup` limite le nombre de tirs simultanés par catégorie.
 
-`window.__tirsRealistes` indique les catégories chargées (`loadedGroups`) et celles dont les fichiers manquent (`missingGroups`).
+`window.__tirsRealistes` indique les catégories dont les fichiers audio sont chargés.
 
 ## Provenance
 

@@ -3,7 +3,7 @@
   "replaceNative": true,
   "masterVolume": 0.78,
   "falloffMeters": 115,
-  "minimumDistanceGain": 0,
+  "minimumDistanceGain": 0.1,
   "panRangeMeters": 55,
   "maxVoicesPerGroup": 8
 }

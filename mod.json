@@ -1,7 +1,7 @@
 {
   "id": "mickael.tirs-realistes",
   "name": "Sons d'armes réalistes",
-  "version": "0.5.0",
+  "version": "0.1.0",
   "description": "Remplace les tirs des Dropnauts et des véhicules par des échantillons audio CC0 spatialisés.",
   "author": "Mickael",
   "script": "lanceur.js"
