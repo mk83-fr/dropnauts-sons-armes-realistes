@@ -1,9 +1,10 @@
+import { $t } from "./langue.js?v=0.9.0";
 // Sons d'armes réalistes — Dropnauts
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.8.1";
-import { inscrireMenuSons, ui } from "./menu-sons.js?v=0.8.1";
+const VERSION = "0.9.0";
+import { inscrireMenuSons, ui } from "./menu-sons.js?v=0.9.0";
 import { creerEffets, FICHIERS } from "./effets.js?v=0.8.1";
 import { fabriquer, moteursReels, FICHIERS_MOTEURS } from "./generer.js?v=0.8.1";
 
@@ -160,11 +161,11 @@ const JEU = { queue: { from: 0.25, to: 0.85, reach: 1.7, vol: 0.85 }, slap: { mi
 const VITESSE_SON = 343;   // m/s : un tir ou une explosion lointaine s'entend après l'avoir vu
 
 const NOMS = {
-  pistol: "Pistolets", smg: "Pistolets-mitrailleurs", rifle: "Fusils d'assaut", shotgun: "Fusils à pompe",
-  sniper: "Fusils de précision", machine: "Mitrailleuses", vehicleMg: "Mitrailleuses de véhicule",
-  autocannon: "Autocanons / antiaérien", cannon: "Canons de char / obusiers", rocket: "Roquettes / missiles",
-  lanceur: "Lance-grenades / mortiers", explosion: "Explosions", impact: "Impacts et ricochets", douille: "Douilles",
-  grenade: "Grenades à main", moteur: "Moteurs de véhicules",
+  pistol: $t("Pistolets"), smg: $t("Pistolets-mitrailleurs"), rifle: $t("Fusils d'assaut"), shotgun: $t("Fusils à pompe"),
+  sniper: $t("Fusils de précision"), machine: $t("Mitrailleuses"), vehicleMg: $t("Mitrailleuses de véhicule"),
+  autocannon: $t("Autocanons / antiaérien"), cannon: $t("Canons de char / obusiers"), rocket: $t("Roquettes / missiles"),
+  lanceur: $t("Lance-grenades / mortiers"), explosion: "Explosions", impact: $t("Impacts et ricochets"), douille: $t("Douilles"),
+  grenade: $t("Grenades à main"), moteur: $t("Moteurs de véhicules"),
 };
 const ENERGIE = new Set(["pulseRifle", "plasma", "railgun", "ddBeam", "arcThrower", "flamer"]);
 const RUDIMENTAIRES = /bandit|scrap|slaver|reaver|raider/i;   // vieilles armes : elles s'enrayent parfois
@@ -1074,45 +1075,45 @@ export default async function setup() {
   const curseur = (cle, label, val) => ui.curseur("g", cle, label, val * 100, 150);
   function dessinerSection(el) {
     const charges = loaded.size + "/" + Object.keys(SOURCES).length;
-    el.innerHTML = `${ui.info(`Sons d'armes réalistes · v${VERSION} · ${charges} chargés${MOTEUR.jouer ? "" : " · moteur du jeu introuvable (écho et culasse désactivés)"}`)}
-      ${inter("actif", "Mod activé")}
-      ${inter("remplacer", "Remplacer les sons du jeu", "Désactivé : les enregistrements s'ajoutent aux sons du jeu")}
-      ${ui.section("Tirs")}
-      ${inter("echo", "Écho et réverbération selon le lieu", "Ville, intérieur, terrain dégagé + écho lointain")}
-      ${inter("terrain", "Écho selon le terrain (grotte, forêt, montagne, neige)")}
-      ${inter("claquements", "Claquement des balles près de la caméra")}
-      ${inter("crackLointain", "Crack-boum : claquement avant la détonation")}
-      ${inter("retard", "Son en retard avec la distance", "Un tir ou une explosion à 300 m s'entend environ 1 s après")}
-      ${inter("finRafale", "Écho de fin de rafale")}
-      ${inter("silencieux", "Silencieux pour tes éclaireurs (recon)")}
-      ${inter("clicVide", "Clic à vide et enrayages (pillards)")}
-      ${ui.section("Armes")}
-      ${inter("culasse", "Culasse du sniper, pompe du fusil à pompe")}
-      ${inter("rechargements", "Rechargements propres à chaque arme")}
-      ${inter("douilles", "Douilles selon le sol et le calibre")}
-      ${inter("lanceurs", "Lance-grenades et mortiers")}
-      ${inter("flammes", "Lance-flammes")}
-      ${inter("energie", "Armes à énergie (plasma, pulse, rail, arc, rayon)")}
-      ${inter("roquettesVol", "Roquettes et plasma en vol (Doppler)")}
-      ${inter("tourelles", "Tourelles fixes de la base")}
-      ${ui.section("Explosions et impacts")}
-      ${inter("explosionsReelles", "Explosions enregistrées et débris")}
-      ${inter("explosions", "Explosions lointaines retardées")}
-      ${inter("sifflements", "Sifflement des obus qui arrivent")}
-      ${inter("grenades", "Grenades : goupille, cuillère, rebonds")}
-      ${inter("impacts", "Impacts selon la matière et ricochets")}
-      ${inter("protections", "Balles sur casque et gilet pare-balles")}
-      ${inter("gore", "Sons de démembrement")}
-      ${inter("assourdissement", "Assourdissement après une explosion proche", "Tout s'étouffe, l'oreille siffle quelques secondes")}
-      ${ui.section("Ambiance sonore")}
-      ${inter("occlusion", "Sons étouffés derrière les bâtiments")}
-      ${inter("meteo", "Pluie, neige et tempête étouffent les sons lointains")}
-      ${inter("moteurs", "Moteurs de véhicules (vrais enregistrements)")}
-      ${inter("casque3D", "Son 3D au casque (devant/derrière)", "À activer seulement avec un casque")}
-      ${inter("variete", "Moins de répétition")}
-      ${inter("limiteVoix", "Limiter les sons simultanés (grosses batailles)")}
+    el.innerHTML = `${ui.info(`${$t("Sons d'armes réalistes")} · v${VERSION} · ${charges}${$t(" chargés")}${MOTEUR.jouer ? "" : $t(" · moteur du jeu introuvable (écho et culasse désactivés)")}`)}
+      ${inter("actif", $t("Mod activé"))}
+      ${inter("remplacer", $t("Remplacer les sons du jeu"), $t("Désactivé : les enregistrements s'ajoutent aux sons du jeu"))}
+      ${ui.section($t("Tirs"))}
+      ${inter("echo", $t("Écho et réverbération selon le lieu"), $t("Ville, intérieur, terrain dégagé + écho lointain"))}
+      ${inter("terrain", $t("Écho selon le terrain (grotte, forêt, montagne, neige)"))}
+      ${inter("claquements", $t("Claquement des balles près de la caméra"))}
+      ${inter("crackLointain", $t("Crack-boum : claquement avant la détonation"))}
+      ${inter("retard", $t("Son en retard avec la distance"), $t("Un tir ou une explosion à 300 m s'entend environ 1 s après"))}
+      ${inter("finRafale", $t("Écho de fin de rafale"))}
+      ${inter("silencieux", $t("Silencieux pour tes éclaireurs (recon)"))}
+      ${inter("clicVide", $t("Clic à vide et enrayages (pillards)"))}
+      ${ui.section($t("Armes"))}
+      ${inter("culasse", $t("Culasse du sniper, pompe du fusil à pompe"))}
+      ${inter("rechargements", $t("Rechargements propres à chaque arme"))}
+      ${inter("douilles", $t("Douilles selon le sol et le calibre"))}
+      ${inter("lanceurs", $t("Lance-grenades et mortiers"))}
+      ${inter("flammes", $t("Lance-flammes"))}
+      ${inter("energie", $t("Armes à énergie (plasma, pulse, rail, arc, rayon)"))}
+      ${inter("roquettesVol", $t("Roquettes et plasma en vol (Doppler)"))}
+      ${inter("tourelles", $t("Tourelles fixes de la base"))}
+      ${ui.section($t("Explosions et impacts"))}
+      ${inter("explosionsReelles", $t("Explosions enregistrées et débris"))}
+      ${inter("explosions", $t("Explosions lointaines retardées"))}
+      ${inter("sifflements", $t("Sifflement des obus qui arrivent"))}
+      ${inter("grenades", $t("Grenades : goupille, cuillère, rebonds"))}
+      ${inter("impacts", $t("Impacts selon la matière et ricochets"))}
+      ${inter("protections", $t("Balles sur casque et gilet pare-balles"))}
+      ${inter("gore", $t("Sons de démembrement"))}
+      ${inter("assourdissement", $t("Assourdissement après une explosion proche"), $t("Tout s'étouffe, l'oreille siffle quelques secondes"))}
+      ${ui.section($t("Ambiance sonore"))}
+      ${inter("occlusion", $t("Sons étouffés derrière les bâtiments"))}
+      ${inter("meteo", $t("Pluie, neige et tempête étouffent les sons lointains"))}
+      ${inter("moteurs", $t("Moteurs de véhicules (vrais enregistrements)"))}
+      ${inter("casque3D", $t("Son 3D au casque (devant/derrière)"), $t("À activer seulement avec un casque"))}
+      ${inter("variete", $t("Moins de répétition"))}
+      ${inter("limiteVoix", $t("Limiter les sons simultanés (grosses batailles)"))}
       ${ui.section("Volume")}
-      ${curseur("_volume", "Volume général", R.volume)}
+      ${curseur("_volume", $t("Volume général"), R.volume)}
       ${Object.entries(NOMS).map(([k, n]) => curseur(k, n, R.groupes[k] ?? 1)).join("")}`;
     el.addEventListener("change", (ev) => { const t = ev.target; if (t.dataset.r) { R[t.dataset.r] = t.checked; sauver(); } });
     el.addEventListener("input", (ev) => {
@@ -1124,7 +1125,7 @@ export default async function setup() {
     });
   }
   function piedSection(pied, toutRedessiner) {
-    pied.innerHTML = ui.bouton("Réglages par défaut", "data-reset", "ghost");
+    pied.innerHTML = ui.bouton($t("Réglages par défaut"), "data-reset", "ghost");
     pied.querySelector("[data-reset]").addEventListener("click", () => {
       Object.assign(R, JSON.parse(JSON.stringify(REGLAGES_DEFAUT)));
       sauver(); toutRedessiner();
