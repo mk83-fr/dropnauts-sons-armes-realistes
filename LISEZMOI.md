@@ -123,3 +123,15 @@ Dans `config.json` :
 ## Provenance
 
 La liste des échantillons et leurs licences est dans [LICENCES.md](LICENCES.md). Les sons d’armes portatives sont issus d’un pack CC0 accompagné d’un manifeste de provenance; les fichiers utilisés et les informations du manifeste sont fournis dans `sons/` et `SOURCES_CC0-pack.txt`.
+
+## 0.9.0
+
+**English**
+
+- Full English version: menus, messages and descriptions. The mod follows the game's language: French if the game is in French, English otherwise.
+- No gameplay changes.
+
+**Français**
+
+- Version anglaise complète : menus, messages et descriptions. Le mod suit la langue du jeu : français si le jeu est en français, anglais sinon.
+- Aucun changement de jeu.
