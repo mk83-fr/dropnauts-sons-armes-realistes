@@ -1,10 +1,11 @@
-import { $t } from "./langue.js?v=0.9.0";
+import { adresse } from "./adresse.js?v=0.9.1";
+import { $t } from "./langue.js?v=0.9.1";
 // Sons d'armes réalistes — Dropnauts
 // Remplace le son de tir du jeu (sound.shot) par des échantillons enregistrés,
 // pour les Dropnauts, les ennemis et les véhicules de combat.
 
-const VERSION = "0.9.0";
-import { inscrireMenuSons, ui } from "./menu-sons.js?v=0.9.0";
+const VERSION = "0.9.1";
+import { inscrireMenuSons, ui } from "./menu-sons.js?v=0.9.1";
 import { creerEffets, FICHIERS } from "./effets.js?v=0.8.1";
 import { fabriquer, moteursReels, FICHIERS_MOTEURS } from "./generer.js?v=0.8.1";
 
@@ -228,9 +229,7 @@ export default async function setup() {
 
   async function trouverMoteur() {
     try {
-      const urls = performance.getEntriesByType("resource").map((e) => e.name);
-      const url = urls.find((n) => /\/assets\/boot-[^/?#]+\.js$/.test(n));
-      if (!url) return;
+      const url = await adresse("boot");
       const M = await import(url);
       for (const v of Object.values(M)) {
         if (typeof v === "function" && !MOTEUR.jouer) {
@@ -242,7 +241,7 @@ export default async function setup() {
         if (v && typeof v === "object" && !MOTEUR.banque && v.clips instanceof Map && "voices" in v && "ctx" in v) MOTEUR.banque = v;
       }
       relierSortie();
-      const ug = urls.find((n) => /\/assets\/garrison-occupy-[^/?#]+\.js$/.test(n));
+      const ug = await adresse("garrison-occupy").catch(() => null);
       if (ug) { const G = await import(ug); if (typeof G.buildings === "function") MOTEUR.batiments = G.buildings; }
     } catch (_) {}
     publishDebug();

@@ -1,7 +1,7 @@
 {
   "id": "mickael.tirs-realistes",
   "name": "Sons d'armes réalistes",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "EN: Replaces Dropnaut and vehicle gunfire with positioned CC0 audio samples. F4 opens the menu. Engine credits: Nayckron and qubodup (CC-BY 3.0), dklon (CC-BY-SA 3.0). Details in LICENCES.md. In English or French, following the game's language. Needs “run code”. — FR : Remplace les tirs des Dropnauts et des véhicules par des échantillons audio CC0 spatialisés. Crédits moteurs : Nayckron et qubodup (CC-BY 3.0), dklon (CC-BY-SA 3.0). Détails dans LICENCES.md.",
   "author": "Mickael",
   "script": "lanceur.js"
